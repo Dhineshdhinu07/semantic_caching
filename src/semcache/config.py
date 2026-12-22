@@ -12,7 +12,7 @@ from __future__ import annotations
 import functools
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -81,6 +81,23 @@ class EmbeddingSettings(BaseModel):
     warmup_on_startup: bool = True
 
 
+DEFAULT_BACKEND_THRESHOLDS: Final[dict[str, float]] = {
+    # A similarity threshold is a property of the EMBEDDING SPACE, not of the cache.
+    # Different encoders put paraphrases at very different cosine values, so one
+    # constant cannot serve both backends.
+    #
+    # Measured on a 20-question support corpus (190 unrelated pairs, 10 paraphrase
+    # pairs) at 384 dimensions:
+    #   sentence_transformers : paraphrases cluster high; 0.92 separates cleanly
+    #   hash (feature hashing): paraphrases 0.75 mean / 0.47 min, unrelated 0.08 mean
+    #                           / 0.40 max. At 0.92 this backend NEVER hits, which
+    #                           would silently disable the semantic tier in the
+    #                           keyless demo and in every unit test.
+    "sentence_transformers": 0.92,
+    "hash": 0.70,
+}
+
+
 class CacheSettings(BaseModel):
     """Three-tier cache plus the correctness guards that make semantic hits safe to serve."""
 
@@ -105,6 +122,16 @@ class CacheSettings(BaseModel):
         description="Cosine similarity floor for a candidate hit. Tune with the eval suite.",
     )
     top_k: int = Field(default=5, gt=0, description="Candidates pulled from the ANN index.")
+
+    auto_calibrate_threshold: bool = Field(
+        default=True,
+        description="Use the embedding backend's calibrated threshold when one was not "
+        "set explicitly. An explicit value always wins.",
+    )
+    backend_thresholds: dict[str, float] = Field(
+        default_factory=lambda: dict(DEFAULT_BACKEND_THRESHOLDS),
+        description="Per-embedding-backend similarity floors. See DEFAULT_BACKEND_THRESHOLDS.",
+    )
 
     # --- correctness guards --------------------------------------------------
     shadow_mode: bool = Field(
@@ -270,6 +297,29 @@ class Settings(BaseSettings):
                 raise ValueError("security.auth_enabled must be true when app.env=prod")
             if self.app.debug:
                 raise ValueError("app.debug must be false when app.env=prod")
+
+    def calibrated(self) -> Settings:
+        """Return settings with the similarity threshold matched to the embedding backend.
+
+        Call this once at startup and pass the result downstream. A threshold tuned for
+        sentence-transformers applied to the hash backend yields a cache that never hits;
+        the failure is silent, which is the worst kind.
+
+        An explicitly configured ``similarity_threshold`` is never overridden — a value
+        someone set on purpose, including via the environment, always wins.
+        """
+        if not self.cache.auto_calibrate_threshold:
+            return self
+        if "similarity_threshold" in self.cache.model_fields_set:
+            return self
+
+        target = self.cache.backend_thresholds.get(self.embedding.backend)
+        if target is None or target == self.cache.similarity_threshold:
+            return self
+
+        return self.model_copy(
+            update={"cache": self.cache.model_copy(update={"similarity_threshold": target})}
+        )
 
     @property
     def is_prod(self) -> bool:

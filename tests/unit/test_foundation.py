@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 
 from semcache.cache.base import exact_key, normalize_query
-from semcache.config import AppSettings, Environment, SecuritySettings, Settings
+from semcache.config import (
+    AppSettings,
+    CacheSettings,
+    EmbeddingSettings,
+    Environment,
+    SecuritySettings,
+    Settings,
+)
 from semcache.errors import ConfigError, SemcacheError
 from semcache.routing.registry import ModelRegistry
 from semcache.types import ModelTier, TenantId, Usage
@@ -116,6 +123,48 @@ class TestModelRegistry:
         # 1M in @ $0.10 + 1M out @ $0.40 = $0.50
         assert spec.cost_for(Usage(1_000_000, 1_000_000)) == pytest.approx(0.50)
         assert spec.cost_for(Usage(0, 0)) == 0.0
+
+
+class TestThresholdCalibration:
+    """A similarity threshold belongs to an embedding space, not to the cache.
+
+    Regression guard: with the hash backend, paraphrases top out around 0.75 cosine.
+    Leaving the sentence-transformers default of 0.92 in place made the semantic tier
+    silently never hit — in the keyless demo and in every unit test.
+    """
+
+    def test_hash_backend_gets_a_reachable_threshold(self) -> None:
+        s = Settings(embedding=EmbeddingSettings(backend="hash")).calibrated()
+        assert s.cache.similarity_threshold == pytest.approx(0.70)
+
+    def test_sentence_transformers_keeps_the_strict_default(self) -> None:
+        s = Settings(embedding=EmbeddingSettings(backend="sentence_transformers")).calibrated()
+        assert s.cache.similarity_threshold == pytest.approx(0.92)
+
+    def test_explicit_value_always_wins(self) -> None:
+        s = Settings(
+            embedding=EmbeddingSettings(backend="hash"),
+            cache=CacheSettings(similarity_threshold=0.99),
+        ).calibrated()
+        assert s.cache.similarity_threshold == pytest.approx(0.99)
+
+    def test_explicit_value_from_env_also_wins(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("SEMCACHE_EMBEDDING__BACKEND", "hash")
+        monkeypatch.setenv("SEMCACHE_CACHE__SIMILARITY_THRESHOLD", "0.88")
+        assert Settings().calibrated().cache.similarity_threshold == pytest.approx(0.88)
+
+    def test_opt_out_disables_calibration(self) -> None:
+        s = Settings(
+            embedding=EmbeddingSettings(backend="hash"),
+            cache=CacheSettings(auto_calibrate_threshold=False),
+        ).calibrated()
+        assert s.cache.similarity_threshold == pytest.approx(0.92)
+
+    def test_calibration_does_not_mutate_the_original(self) -> None:
+        original = Settings(embedding=EmbeddingSettings(backend="hash"))
+        calibrated = original.calibrated()
+        assert original.cache.similarity_threshold == pytest.approx(0.92)
+        assert calibrated is not original
 
 
 class TestErrors:
