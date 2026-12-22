@@ -214,7 +214,18 @@ async def test_summary_on_an_empty_window_is_all_zeros(database: Database) -> No
 async def test_summary_is_scoped_to_one_tenant(database: Database) -> None:
     await seed(database, 4)
     await RequestRepository(database).bulk_insert(
-        [make_record(99, request_id=RequestId("other"), tenant_id=TenantId("t_other"))]
+        [
+            # occurred_at is pinned INSIDE the window: make_record's index doubles as a
+            # minutes-ago offset, so index 99 would place this record 99 minutes back
+            # and the 1-hour window would exclude it for the right reason, hiding the
+            # scoping behaviour this test exists to check.
+            make_record(
+                99,
+                request_id=RequestId("other"),
+                tenant_id=TenantId("t_other"),
+                occurred_at=utcnow(),
+            )
+        ]
     )
     stats = PostgresStatsRepository(database)
     until = utcnow() + timedelta(minutes=1)
@@ -382,7 +393,10 @@ async def test_migration_matches_the_models(dsn: str) -> None:
         pytest.skip(f"postgres unreachable at {dsn}")
     try:
         async with db.engine.begin() as conn:
-            await conn.execute(text("DROP SCHEMA public CASCADE; CREATE SCHEMA public"))
+            # asyncpg prepares every statement, and a prepared statement cannot carry
+            # two commands. Issue them separately.
+            await conn.execute(text("DROP SCHEMA public CASCADE"))
+            await conn.execute(text("CREATE SCHEMA public"))
         await asyncio.to_thread(command.upgrade, config, "head")
 
         async with db.session() as session:

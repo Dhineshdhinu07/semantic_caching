@@ -33,10 +33,21 @@ target_metadata = Base.metadata
 
 
 def _database_url() -> str:
-    """Resolve the DSN: ``-x dsn=...`` wins, then Settings (which reads the env)."""
+    """Resolve the DSN, most explicit first.
+
+    1. ``-x dsn=...`` on the command line.
+    2. ``sqlalchemy.url``, when something set it. Alembic's own knob has to work:
+       driving alembic from a test with a programmatic ``Config`` is the normal way
+       to do it, and silently ignoring the url it sets points the migration at the
+       development database instead.
+    3. :class:`Settings`, which reads the environment. The usual path.
+    """
     override = context.get_x_argument(as_dictionary=True).get("dsn")
     if override:
         return str(override)
+    configured = (config.get_main_option("sqlalchemy.url") or "").strip()
+    if configured:
+        return configured
     return Settings().postgres.dsn
 
 
