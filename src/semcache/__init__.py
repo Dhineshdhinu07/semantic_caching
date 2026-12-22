@@ -1,0 +1,3 @@
+"""semcache-gateway: semantic caching and cost-aware routing for LLM/RAG services."""
+
+__version__ = "0.1.0"
