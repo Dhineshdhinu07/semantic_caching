@@ -10,157 +10,183 @@
 :root {
   color-scheme: dark;
 
-  /* ---- Type ---- */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
-    monospace;
+  /* ---- Type ----
+     One family, because an app screen sets no display type. --font-display is
+     kept so base.css can address heads by role; it resolves to the body face. */
+  --font-body: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica,
+    Arial, sans-serif;
+  --font-outlier: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+  --font-display: var(--font-body);
 
-  --text-xs: 0.6875rem;
-  --text-sm: 0.75rem;
-  --text-base: 0.8125rem;
-  --text-md: 0.875rem;
-  --text-lg: 1rem;
-  --text-xl: 1.25rem;
-  --text-2xl: 1.75rem;
-  --text-3xl: 2.75rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.2rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.728rem;
+  --text-3xl: 2.074rem;
+  /* The one figure the screen is built around sits above the scale. */
+  --text-figure: 3rem;
 
-  --leading-tight: 1.15;
-  --leading-snug: 1.35;
-  --leading-normal: 1.55;
+  --text-display-s: 1.44rem;
+  --text-display: 1.728rem;
+  --text-section: 1.2rem;
+  --text-title: 1rem;
+  --text-lead: 1rem;
 
   --weight-regular: 400;
   --weight-medium: 500;
-  --weight-semibold: 600;
+  --display-weight: 500;
+  --tracking-display: -0.015em;
 
   /* ---- Space ---- */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 2.5rem;
-  --space-8: 3.5rem;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --space-3xl: 96px;
+  --space-4xl: 144px;
 
-  /* ---- Radius ---- */
-  --radius-xs: 3px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 999px;
+  /* ---- Surfaces and ink ---- */
+  --color-paper: oklch(12.5% 0.027 290);
+  --color-paper-2: oklch(16% 0.03 290);
+  --color-paper-3: oklch(20% 0.032 290);
+  --color-ink: oklch(96% 0.01 300);
+  --color-ink-2: oklch(85% 0.017 298);
+  --color-muted: oklch(69% 0.026 295);
+  --color-rule: oklch(27% 0.034 290);
+  --color-rule-2: oklch(36% 0.04 292);
+  --rule-blueprint: oklch(96% 0.01 300 / 0.05);
 
-  /* ---- Surfaces and text ---- */
-  --bg: #0b0f14;
-  --bg-sunken: #070a0e;
-  --surface: #111821;
-  --surface-raised: #16202b;
-  --surface-hover: #1b2633;
-  --border: #1f2b37;
-  --border-strong: #2c3b4b;
+  /* ---- Intent ----
+     Brass is the one signal: the primary action, the current selection, and the
+     single series each chart argues from. Nothing else takes it. */
+  --color-accent: oklch(80% 0.15 62);
+  --color-accent-ink: oklch(14% 0.028 290);
+  --color-focus: oklch(80% 0.15 62);
+  --color-live: oklch(80% 0.13 155);
+  --color-error: oklch(72% 0.15 27);
+  --color-success: oklch(76% 0.13 150);
 
-  --text: #e8eef5;
-  --text-secondary: #a4b2c3;
-  --text-muted: #7c8c9f;
+  /* ---- Cache tiers ----
+     A lightness ramp on the accent hue: the deeper the brass, the more work the
+     cache avoided. A miss is not a tier of hit, so it sits off the ramp. */
+  --tier-local: oklch(88% 0.09 62);
+  --tier-exact: oklch(80% 0.15 62);
+  --tier-semantic: oklch(68% 0.13 62);
+  --tier-miss: oklch(52% 0.022 292);
 
-  /* ---- Intent ---- */
-  --accent: #5aa2ff;
-  --accent-quiet: #15304f;
-  --positive: #3ddc97;
-  --warning: #f5a623;
-  --negative: #ff6f6f;
-  --focus: #8dbcff;
+  /* ---- Model tiers: the same ramp, read as escalation. ---- */
+  --model-small: oklch(88% 0.09 62);
+  --model-medium: oklch(80% 0.15 62);
+  --model-large: oklch(68% 0.13 62);
 
-  /* ---- Cache tiers ---- */
-  --tier-local: #a78bfa;
-  --tier-exact: #3ddc97;
-  --tier-semantic: #5aa2ff;
-  --tier-miss: #64748b;
-
-  /* ---- Model tiers ---- */
-  --model-small: #3ddc97;
-  --model-medium: #5aa2ff;
-  --model-large: #f5a623;
-
-  /* ---- Charts (literal values, mirrored from the palette above, because
-         lib/theme.ts hands these to SVG attributes at runtime) ---- */
-  --chart-actual: #5aa2ff;
-  --chart-saved: #3ddc97;
-  --chart-baseline: #93a3b5;
-  --chart-hit: #3ddc97;
-  --chart-p95: #f5a623;
-  --chart-avg: #5aa2ff;
-  --chart-grid: #1c2733;
-  --chart-axis: #7c8c9f;
-  --chart-cursor: #44596f;
+  /* ---- Charts ----
+     Literal values, mirrored from the palette above, because lib/theme.ts hands
+     these to SVG attributes at runtime where var() is not resolved.
+     The measured series is ink; the counterfactual and the gap are brass. */
+  --chart-actual: oklch(85% 0.017 298);
+  --chart-actual-fill: oklch(85% 0.017 298 / 0.09);
+  --chart-baseline: oklch(80% 0.15 62);
+  --chart-saved: oklch(80% 0.15 62);
+  --chart-saved-fill: oklch(80% 0.15 62 / 0.14);
+  --chart-hit: oklch(80% 0.15 62);
+  --chart-p95: oklch(80% 0.15 62);
+  --chart-avg: oklch(69% 0.026 295);
+  --chart-grid: oklch(27% 0.034 290);
+  --chart-axis: oklch(69% 0.026 295);
+  --chart-cursor: oklch(36% 0.04 292);
 
   /* ---- Depth ---- */
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-2: 0 16px 40px rgb(0 0 0 / 0.45);
-  --overlay-scrim: rgb(0 0 0 / 0.55);
-  --skeleton-base: #182230;
-  --skeleton-sheen: rgb(255 255 255 / 0.06);
-  --row-error-wash: rgb(255 111 111 / 0.08);
-  --row-hover-wash: rgb(255 255 255 / 0.03);
-  --badge-wash: rgb(255 255 255 / 0.07);
+  --radius-card: 10px;
+  --radius-inner: 6px;
+  --radius-mark: 2px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: 0 28px 64px -30px oklch(4% 0.02 290 / 0.8);
+  --skeleton-base: oklch(20% 0.032 290);
+  --skeleton-sheen: oklch(96% 0.01 300 / 0.05);
+  --row-error-wash: oklch(72% 0.15 27 / 0.08);
+  --row-hover-wash: oklch(96% 0.01 300 / 0.035);
+  --tag-wash: oklch(96% 0.01 300 / 0.05);
 
   /* ---- Motion ---- */
-  --duration-fast: 120ms;
-  --duration-slow: 1100ms;
-  --ease-out: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 220ms;
+  --dur-long: 420ms;
+
+  /* ---- Canvas ---- */
+  --container: 1440px;
+  --gutter: 40px;
+  --gap-columns: var(--space-md);
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-sticky-nav: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
 }
 
 /*
- * Optional light theme. Nothing toggles it yet; setting data-theme="light" on
+ * Lumen's day drop. Nothing toggles it yet; setting data-theme="light" on
  * <html> is enough to re-skin the whole page. Charts read their colours once at
  * first paint, so a runtime switch would need a reload.
  */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --bg: #f6f8fb;
-  --bg-sunken: #eceff4;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --surface-hover: #f1f4f8;
-  --border: #dde3ea;
-  --border-strong: #c3ccd7;
+  --color-paper: oklch(97% 0.008 290);
+  --color-paper-2: oklch(94.5% 0.009 290);
+  --color-paper-3: oklch(91% 0.011 290);
+  --color-ink: oklch(18% 0.02 290);
+  --color-ink-2: oklch(31% 0.022 292);
+  --color-muted: oklch(48% 0.024 292);
+  --color-rule: oklch(86% 0.012 290);
+  --color-rule-2: oklch(72% 0.018 291);
+  --rule-blueprint: oklch(18% 0.02 290 / 0.06);
 
-  --text: #121923;
-  --text-secondary: #46566a;
-  --text-muted: #647587;
+  --color-accent: oklch(46% 0.24 268);
+  --color-accent-ink: oklch(97% 0.008 290);
+  --color-focus: oklch(46% 0.24 268);
+  --color-live: oklch(46% 0.13 155);
+  --color-error: oklch(52% 0.19 25);
+  --color-success: oklch(46% 0.13 150);
 
-  --accent: #1d6ff2;
-  --accent-quiet: #dde9fd;
-  --positive: #0f9d63;
-  --warning: #b36b00;
-  --negative: #cf3b3b;
-  --focus: #1d6ff2;
+  --tier-local: oklch(66% 0.17 268);
+  --tier-exact: oklch(54% 0.21 268);
+  --tier-semantic: oklch(40% 0.2 268);
+  --tier-miss: oklch(66% 0.02 292);
 
-  --tier-local: #7c5cf0;
-  --tier-exact: #0f9d63;
-  --tier-semantic: #1d6ff2;
-  --tier-miss: #8392a3;
+  --model-small: oklch(66% 0.17 268);
+  --model-medium: oklch(54% 0.21 268);
+  --model-large: oklch(40% 0.2 268);
 
-  --model-small: #0f9d63;
-  --model-medium: #1d6ff2;
-  --model-large: #b36b00;
+  --chart-actual: oklch(31% 0.022 292);
+  --chart-actual-fill: oklch(31% 0.022 292 / 0.08);
+  --chart-baseline: oklch(46% 0.24 268);
+  --chart-saved: oklch(46% 0.24 268);
+  --chart-saved-fill: oklch(46% 0.24 268 / 0.12);
+  --chart-hit: oklch(46% 0.24 268);
+  --chart-p95: oklch(46% 0.24 268);
+  --chart-avg: oklch(48% 0.024 292);
+  --chart-grid: oklch(86% 0.012 290);
+  --chart-axis: oklch(48% 0.024 292);
+  --chart-cursor: oklch(72% 0.018 291);
 
-  --chart-actual: #1d6ff2;
-  --chart-saved: #0f9d63;
-  --chart-baseline: #647587;
-  --chart-hit: #0f9d63;
-  --chart-p95: #b36b00;
-  --chart-avg: #1d6ff2;
-  --chart-grid: #e4e9ef;
-  --chart-axis: #647587;
-  --chart-cursor: #b6c0cc;
-
-  --shadow-1: 0 1px 2px rgb(16 24 32 / 0.08);
-  --shadow-2: 0 16px 40px rgb(16 24 32 / 0.12);
-  --skeleton-base: #e7ecf2;
-  --skeleton-sheen: rgb(255 255 255 / 0.7);
-  --row-error-wash: rgb(207 59 59 / 0.07);
-  --row-hover-wash: rgb(16 24 32 / 0.03);
-  --badge-wash: rgb(16 24 32 / 0.06);
+  --shadow-card: 0 28px 64px -30px oklch(18% 0.02 290 / 0.18);
+  --skeleton-base: oklch(91% 0.011 290);
+  --skeleton-sheen: oklch(100% 0 0 / 0.65);
+  --row-error-wash: oklch(52% 0.19 25 / 0.07);
+  --row-hover-wash: oklch(18% 0.02 290 / 0.035);
+  --tag-wash: oklch(18% 0.02 290 / 0.045);
 }

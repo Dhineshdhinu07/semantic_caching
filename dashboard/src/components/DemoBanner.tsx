@@ -3,7 +3,8 @@ import { AlertIcon } from './Icons';
 
 const DETAIL: Record<DemoReason, string> = {
   env: 'The build was started with VITE_DEMO=1, so the gateway was never queried.',
-  unreachable: 'The gateway did not answer on /api/v1, so the page fell back to a generated dataset.',
+  unreachable:
+    'The gateway did not answer on /api/v1, so the page fell back to a generated dataset.',
 };
 
 /**

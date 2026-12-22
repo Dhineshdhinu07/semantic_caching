@@ -8,6 +8,9 @@ export interface LegendItem {
   value?: string;
 }
 
+/**
+ * A series is named by a swatch beside its label, never by dyeing the label.
+ */
 export function ChartLegend({ items }: { items: readonly LegendItem[] }) {
   return (
     <ul className="legend">

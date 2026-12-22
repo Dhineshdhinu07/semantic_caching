@@ -13,6 +13,7 @@ import { chartColors } from '../lib/theme';
 import type { ChartTooltipProps } from '../lib/chart';
 import { firstDatum, tickStyle } from '../lib/chart';
 import { ChartFrame, ChartLegend } from './ChartFrame';
+import { EmptyState } from './Panel';
 
 interface LatencyChartProps {
   points: readonly TimeseriesPoint[];
@@ -25,7 +26,7 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
   const data = points.map((point) => ({ ...point }));
 
   // Idle buckets carry no latency at all; averaging them in as 0 would understate
-  // every figure on this panel.
+  // every figure on this panel, and plotting them as 0 would invent a fast hour.
   const measured = points.filter(
     (point): point is TimeseriesPoint & { p95_ms: number; avg_ms: number } =>
       point.p95_ms !== null && point.avg_ms !== null,
@@ -36,11 +37,18 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
       ? measured.reduce((sum, point) => sum + point.avg_ms, 0) / measured.length
       : 0;
 
+  if (measured.length === 0) {
+    return (
+      <EmptyState
+        line={`No latency recorded in the ${rangeLabel}.`}
+        support="Every bucket in this window is idle, and an idle bucket has no latency to report. Widen the range to look further back."
+      />
+    );
+  }
+
   const caption =
-    measured.length === 0
-      ? `No latency recorded in the ${rangeLabel}.`
-      : `p95 peaked at ${formatMs(worst)} over the ${rangeLabel}; the mean held around ` +
-        `${formatMs(meanAvg)} because cache hits never reach a model.`;
+    `p95 peaked at ${formatMs(worst)} over the ${rangeLabel}; the mean held around ` +
+    `${formatMs(meanAvg)} because cache hits never reach a model.`;
 
   return (
     <ChartFrame
@@ -49,7 +57,7 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
         <ChartLegend
           items={[
             { key: 'p95', label: 'p95', swatch: 'p95' },
-            { key: 'avg', label: 'Average', swatch: 'avg' },
+            { key: 'avg', label: 'average', swatch: 'avg' },
           ]}
         />
       }
@@ -63,7 +71,7 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
             tick={tickStyle(colors.axis)}
             stroke={colors.grid}
             minTickGap={28}
-            tickMargin={8}
+            tickMargin={10}
           />
           <YAxis
             tickFormatter={(value: number) => formatMsCompact(value)}
@@ -71,7 +79,19 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
             stroke={colors.grid}
             width={62}
           />
-          <Tooltip content={<LatencyTooltip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
+          <Tooltip
+            content={<LatencyTooltip />}
+            cursor={{ stroke: colors.cursor, strokeWidth: 1 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="avg_ms"
+            stroke={colors.avg}
+            strokeWidth={1.5}
+            dot={false}
+            isAnimationActive={false}
+            name="Average"
+          />
           <Line
             type="monotone"
             dataKey="p95_ms"
@@ -80,15 +100,6 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
             dot={false}
             isAnimationActive={false}
             name="p95"
-          />
-          <Line
-            type="monotone"
-            dataKey="avg_ms"
-            stroke={colors.avg}
-            strokeWidth={1.75}
-            dot={false}
-            isAnimationActive={false}
-            name="Average"
           />
         </LineChart>
       </ResponsiveContainer>
@@ -124,7 +135,7 @@ export function QuantileRow({ summary }: { summary: StatsSummary }) {
     { key: 'p50', label: 'p50', value: p50 },
     { key: 'p95', label: 'p95', value: p95 },
     { key: 'p99', label: 'p99', value: p99 },
-    { key: 'avg', label: 'Average', value: avg },
+    { key: 'avg', label: 'average', value: avg },
   ];
 
   return (

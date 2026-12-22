@@ -6,10 +6,16 @@ import type { ChartTooltipProps } from '../lib/chart';
 import { firstDatum, tickStyle } from '../lib/chart';
 import { isModelTier, modelTierClass } from '../lib/tiers';
 import { ChartFrame } from './ChartFrame';
+import { EmptyState } from './Panel';
 
 export function ModelMix({ models }: { models: readonly ModelStat[] }) {
   if (models.length === 0) {
-    return <p className="empty">No requests reached a model in this window.</p>;
+    return (
+      <EmptyState
+        line="No request reached a model in this window."
+        support="Either the cache answered everything, or nothing came in. Widen the range to see routed traffic."
+      />
+    );
   }
 
   return <ModelMixChart models={models} />;
@@ -25,19 +31,23 @@ function ModelMixChart({ models }: { models: readonly ModelStat[] }) {
     `${formatInt(totalRequests)} routed calls across ${models.length} models, ` +
     `${formatUsd(totalCost)} in total.`;
 
-  const height = Math.max(132, models.length * 44);
+  const height = Math.max(176, models.length * 56);
 
   return (
     <div className="model-mix">
       <ChartFrame caption={caption}>
         <ResponsiveContainer width="100%" height={height}>
-          <BarChart data={data} layout="vertical" margin={{ top: 0, right: 12, left: 0, bottom: 0 }}>
+          <BarChart
+            data={data}
+            layout="vertical"
+            margin={{ top: 0, right: 12, left: 0, bottom: 0 }}
+          >
             <XAxis
               type="number"
               tickFormatter={(value: number) => formatIntCompact(value)}
               tick={tickStyle(colors.axis)}
               stroke={colors.grid}
-              tickMargin={6}
+              tickMargin={8}
             />
             <YAxis
               type="category"
@@ -50,11 +60,17 @@ function ModelMixChart({ models }: { models: readonly ModelStat[] }) {
               content={<ModelTooltip />}
               cursor={{ fill: colors.cursor, fillOpacity: 0.12 }}
             />
-            <Bar dataKey="requests" radius={[0, 3, 3, 0]} isAnimationActive={false} name="Requests">
+            <Bar
+              dataKey="requests"
+              radius={[0, 2, 2, 0]}
+              barSize={20}
+              isAnimationActive={false}
+              name="Requests"
+            >
               {data.map((model) => (
                 <Cell
                   key={model.model}
-                  fill={isModelTier(model.tier) ? colors.modelTier[model.tier] : colors.actual}
+                  fill={isModelTier(model.tier) ? colors.modelTier[model.tier] : colors.avg}
                 />
               ))}
             </Bar>
@@ -62,43 +78,45 @@ function ModelMixChart({ models }: { models: readonly ModelStat[] }) {
         </ResponsiveContainer>
       </ChartFrame>
 
-      <table className="data-table data-table--compact">
-        <caption className="visually-hidden">Cost and latency per model</caption>
-        <thead>
-          <tr>
-            <th scope="col">Model</th>
-            <th scope="col">Tier</th>
-            <th scope="col" className="is-numeric">
-              Requests
-            </th>
-            <th scope="col" className="is-numeric">
-              Share
-            </th>
-            <th scope="col" className="is-numeric">
-              Cost
-            </th>
-            <th scope="col" className="is-numeric">
-              Average latency
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {models.map((model) => (
-            <tr key={model.model}>
-              <th scope="row" className="data-table__name">
-                {model.model}
+      <div className="table-scroll">
+        <table className="data-table data-table--compact">
+          <caption className="visually-hidden">Cost and latency per model</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Tier</th>
+              <th scope="col" className="is-numeric">
+                Requests
               </th>
-              <td>
-                <span className={modelTierClass(model.tier)}>{model.tier}</span>
-              </td>
-              <td className="is-numeric">{formatInt(model.requests)}</td>
-              <td className="is-numeric">{formatRatio(model.share, 0)}</td>
-              <td className="is-numeric">{formatUsd(model.cost_usd)}</td>
-              <td className="is-numeric">{formatMs(model.avg_latency_ms)}</td>
+              <th scope="col" className="is-numeric">
+                Share
+              </th>
+              <th scope="col" className="is-numeric">
+                Cost
+              </th>
+              <th scope="col" className="is-numeric">
+                Average latency
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {models.map((model) => (
+              <tr key={model.model}>
+                <th scope="row" className="data-table__name">
+                  {model.model}
+                </th>
+                <td>
+                  <span className={modelTierClass(model.tier)}>{model.tier}</span>
+                </td>
+                <td className="is-numeric">{formatInt(model.requests)}</td>
+                <td className="is-numeric">{formatRatio(model.share, 0)}</td>
+                <td className="is-numeric">{formatUsd(model.cost_usd)}</td>
+                <td className="is-numeric">{formatMs(model.avg_latency_ms)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

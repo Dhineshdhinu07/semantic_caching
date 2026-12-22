@@ -1,10 +1,16 @@
 import type { TopSaver } from '../api/types';
 import { formatInt, formatUsd, shortHash } from '../lib/format';
+import { EmptyState } from './Panel';
 
 /** Which cached answers are actually paying for themselves. */
 export function TopSavers({ savers }: { savers: readonly TopSaver[] }) {
   if (savers.length === 0) {
-    return <p className="empty">Nothing has been served from the cache yet.</p>;
+    return (
+      <EmptyState
+        line="Nothing has been served from the cache yet."
+        support="An entry appears the second time a question is asked. Widen the range, or ask the same question twice."
+      />
+    );
   }
 
   const peak = savers.reduce((max, saver) => Math.max(max, saver.saved_usd), 0);

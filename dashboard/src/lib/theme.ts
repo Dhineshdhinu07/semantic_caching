@@ -11,7 +11,11 @@ import type { CacheTier, ModelTier } from '../api/types';
  */
 export interface ChartColors {
   actual: string;
+  /** Area fill under the actual-spend line; alpha lives in the token. */
+  actualFill: string;
   saved: string;
+  /** Fill of the band between actual spend and the no-cache baseline. */
+  savedFill: string;
   baseline: string;
   hit: string;
   p95: string;
@@ -43,7 +47,9 @@ export function chartColors(): ChartColors {
 
   cached = {
     actual: read(styles, '--chart-actual'),
+    actualFill: read(styles, '--chart-actual-fill'),
     saved: read(styles, '--chart-saved'),
+    savedFill: read(styles, '--chart-saved-fill'),
     baseline: read(styles, '--chart-baseline'),
     hit: read(styles, '--chart-hit'),
     p95: read(styles, '--chart-p95'),

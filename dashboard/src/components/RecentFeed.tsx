@@ -1,16 +1,22 @@
 import type { RecentRequest } from '../api/types';
 import { formatClock, formatMs, formatSimilarity, formatUsd } from '../lib/format';
 import { cacheTierClass, cacheTierLabel } from '../lib/tiers';
+import { EmptyState } from './Panel';
 
 /** Live request feed. One row per request the gateway last handled. */
 export function RecentFeed({ rows }: { rows: readonly RecentRequest[] }) {
   if (rows.length === 0) {
-    return <p className="empty">No requests recorded yet.</p>;
+    return (
+      <EmptyState
+        line="No requests recorded yet."
+        support="The feed fills as the gateway answers. Send one to POST /api/v1/query and it appears here within the refresh interval."
+      />
+    );
   }
 
   return (
-    <div className="table-scroll">
-      <table className="data-table">
+    <div className="table-scroll table-scroll--feed">
+      <table className="data-table data-table--pinned">
         <caption className="visually-hidden">
           The {rows.length} most recent requests, newest first.
         </caption>

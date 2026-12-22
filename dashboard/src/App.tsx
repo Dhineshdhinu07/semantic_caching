@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CacheTierMix, HitRatioChart } from './components/CacheCharts';
-import { CostChart } from './components/CostChart';
+import { CostLedger } from './components/CostLedger';
 import { DemoBanner } from './components/DemoBanner';
 import { HeroRow } from './components/HeroRow';
 import { LatencyChart, QuantileRow } from './components/LatencyPanel';
@@ -13,14 +13,21 @@ import { TopSavers } from './components/TopSavers';
 import { AUTO_REFRESH_MS, useStats } from './hooks/useStats';
 import { useTicker } from './hooks/useTicker';
 import type { RangeKey } from './lib/timeRange';
+import { readRange, writeRange } from './lib/urlState';
 
 export default function App() {
-  const [rangeKey, setRangeKey] = useState<RangeKey>('24h');
+  const [rangeKey, setRangeKey] = useState<RangeKey>(() => readRange('24h'));
   const [autoRefresh, setAutoRefresh] = useState(true);
   const stats = useStats(rangeKey, autoRefresh);
 
   // Keeps the "updated 12s ago" line truthful between polls.
   useTicker(5000);
+
+  // The window is the one piece of state worth a link, so it rides in the URL.
+  const changeRange = useCallback((key: RangeKey) => {
+    setRangeKey(key);
+    writeRange(key);
+  }, []);
 
   const { range } = stats;
 
@@ -33,7 +40,7 @@ export default function App() {
       <Topbar
         range={range}
         rangeKey={rangeKey}
-        onRangeChange={setRangeKey}
+        onRangeChange={changeRange}
         autoRefresh={autoRefresh}
         onAutoRefreshChange={setAutoRefresh}
         onRefresh={stats.refresh}
@@ -45,26 +52,20 @@ export default function App() {
       <main className="main" id="main">
         {stats.demo ? <DemoBanner reason={stats.demo} /> : null}
 
+        <CostLedger
+          summary={stats.summary}
+          timeseries={stats.timeseries}
+          range={range}
+          onRetry={stats.refresh}
+        />
+
         <HeroRow summary={stats.summary} rangeLabel={range.label} onRetry={stats.refresh} />
 
         <div className="grid">
           <Panel
-            id="cost"
-            className="span-12"
-            title="Cost over time"
-            hint="Actual spend against what the same traffic would have cost with no cache."
-            resource={stats.timeseries}
-            onRetry={stats.refresh}
-          >
-            {(points) => (
-              <CostChart points={points} bucket={range.bucket} rangeLabel={range.label} />
-            )}
-          </Panel>
-
-          <Panel
             id="hit-ratio"
             className="span-7"
-            title="Cache hit ratio over time"
+            title="cache hit ratio over time"
             hint="Share of requests answered without calling a model."
             resource={stats.timeseries}
             onRetry={stats.refresh}
@@ -77,7 +78,7 @@ export default function App() {
           <Panel
             id="cache-mix"
             className="span-5"
-            title="Cache tiers"
+            title="cache tiers"
             hint="Where each answer came from."
             resource={stats.summary}
             skeleton="split"
@@ -89,7 +90,7 @@ export default function App() {
           <Panel
             id="latency"
             className="span-12"
-            title="Latency"
+            title="latency"
             hint="p95 and mean per bucket. Cache hits never reach a model, which is what moves p50."
             resource={stats.timeseries}
             onRetry={stats.refresh}
@@ -107,7 +108,7 @@ export default function App() {
           <Panel
             id="models"
             className="span-7"
-            title="Model mix"
+            title="model mix"
             hint="Requests and spend per model, for the calls that reached a provider."
             resource={stats.models}
             skeleton="split"
@@ -119,7 +120,7 @@ export default function App() {
           <Panel
             id="routing"
             className="span-5"
-            title="Routing health"
+            title="routing health"
             hint="How often the router escalated, and how often the verifier vetoed a cache hit."
             resource={stats.summary}
             skeleton="rows"
@@ -129,24 +130,9 @@ export default function App() {
           </Panel>
 
           <Panel
-            id="recent"
-            className="span-8 panel--unwindowed"
-            title="Latest requests"
-            hint={`The newest requests the gateway handled, refreshed every ${Math.round(
-              AUTO_REFRESH_MS / 1000,
-            )} seconds. This panel is not filtered by the time range above.`}
-            resource={stats.recent}
-            skeleton="table"
-            onRetry={stats.refresh}
-            actions={<span className="chip chip--note">All time</span>}
-          >
-            {(rows) => <RecentFeed rows={rows} />}
-          </Panel>
-
-          <Panel
             id="savers"
-            className="span-4"
-            title="Top savers"
+            className="span-12"
+            title="top savers"
             hint={`The cached answers paying for themselves, ${range.label}.`}
             resource={stats.topSavers}
             skeleton="rows"
@@ -155,6 +141,21 @@ export default function App() {
             {(savers) => <TopSavers savers={savers} />}
           </Panel>
         </div>
+
+        <Panel
+          id="recent"
+          className="panel--unwindowed"
+          title="latest requests"
+          hint={`The newest requests the gateway handled, refreshed every ${Math.round(
+            AUTO_REFRESH_MS / 1000,
+          )} seconds. This panel is not filtered by the time range above.`}
+          resource={stats.recent}
+          skeleton="table"
+          onRetry={stats.refresh}
+          actions={<span className="chip chip--note">all time</span>}
+        >
+          {(rows) => <RecentFeed rows={rows} />}
+        </Panel>
 
         <footer className="footnote">
           <p>
