@@ -50,6 +50,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/semcache"]
+# py.typed tells consumers this package ships inline types (PEP 561). Without it,
+# mypy treats every import from semcache as untyped Any.
+artifacts = ["src/semcache/py.typed"]
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]

@@ -34,3 +34,4 @@ dashboard/dist/
 .DS_Store
 .idea/
 .vscode/
+.hallmark/
