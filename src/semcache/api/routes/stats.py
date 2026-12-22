@@ -75,7 +75,20 @@ async def timeseries(
 ) -> list[StatsBucketBody]:
     start, end = _window(since, until)
     rows = await _repo(state).timeseries(_scope(state, auth), since=start, until=end, bucket=bucket)
-    return [StatsBucketBody.model_validate(r) for r in rows]
+    return [StatsBucketBody.model_validate(_blank_empty_bucket(r)) for r in rows]
+
+
+def _blank_empty_bucket(row: dict[str, Any]) -> dict[str, Any]:
+    """Null out the rate metrics for a bucket with no traffic.
+
+    The repository returns 0 for these, because a SQL aggregate over no rows is 0.
+    A chart cannot tell that from a genuine zero, so it draws a crash to zero and a
+    quiet gateway looks like a broken one. The API makes the distinction explicit
+    rather than leaving every client to rediscover it.
+    """
+    if row.get("requests", 0):
+        return row
+    return {**row, "hit_ratio": None, "p95_ms": None, "avg_ms": None}
 
 
 @router.get("/models", response_model=list[StatsModelBody])
