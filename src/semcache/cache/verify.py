@@ -283,6 +283,59 @@ def extract_temporal(text: str) -> frozenset[str]:
     return frozenset(found)
 
 
+# ------------------------------------------------------------- interrogatives
+_QUANTITATIVE_INTERROGATIVES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (re.compile(r"\bhow\s+long\b"), "duration"),
+    (re.compile(r"\bhow\s+many\s+times\b"), "count"),
+    (re.compile(r"\bhow\s+often\b"), "frequency"),
+    (re.compile(r"\bhow\s+many\b"), "count"),
+    (re.compile(r"\bhow\s+much\b"), "amount"),
+    (re.compile(r"\bhow\s+far\b"), "distance"),
+    (re.compile(r"\bhow\s+fast\b"), "speed"),
+)
+"""Interrogatives that fix the KIND of value an answer must be.
+
+Only quantitative ones are listed. Generic forms ("what", "how do", "can I") are
+deliberately absent: they are compatible with almost any phrasing, and treating them
+as a signal would reject genuine paraphrases like "how do refunds work" against
+"what is the refund policy".
+"""
+
+
+def extract_interrogative(text: str) -> frozenset[str]:
+    """The quantitative answer-kinds a question demands.
+
+    "How long are webhooks retried for?" wants a duration; "How many times are
+    webhooks retried?" wants a count. Same topic, same entities, same numbers —
+    different answers, and ~0.92 cosine similarity.
+    """
+    lowered = text.lower()
+    return frozenset(
+        kind for pattern, kind in _QUANTITATIVE_INTERROGATIVES if pattern.search(lowered)
+    )
+
+
+# ----------------------------------------------------------------- qualifiers
+_QUALIFIER_CLASSES: Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (re.compile(r"\b(?:default|standard|out[- ]of[- ]the[- ]box)\b"), "default"),
+    (re.compile(r"\b(?:maximum|max|highest|largest|biggest|upper[- ]bound|ceiling)\b"), "maximum"),
+    (re.compile(r"\b(?:minimum|min|lowest|smallest|lower[- ]bound|floor)\b"), "minimum"),
+    (re.compile(r"\b(?:average|mean|median)\b"), "average"),
+    (re.compile(r"\b(?:total|overall|aggregate|combined)\b"), "total"),
+)
+"""Qualifiers that select a DIFFERENT value from the same field.
+
+Synonyms collapse into one class so a paraphrase may swap "standard" for "default"
+without being rejected, while "maximum" against "default" still is.
+"""
+
+
+def extract_qualifiers(text: str) -> frozenset[str]:
+    """Which variant of a quantity the question asks for."""
+    lowered = text.lower()
+    return frozenset(cls for pattern, cls in _QUALIFIER_CLASSES if pattern.search(lowered))
+
+
 @dataclass(frozen=True, slots=True)
 class QueryFeatures:
     """The surface features the gate compares. Extracted once per query, per side."""
@@ -292,6 +345,8 @@ class QueryFeatures:
     entities: frozenset[str]
     negated: bool
     temporal: frozenset[str]
+    interrogative: frozenset[str] = frozenset()
+    qualifiers: frozenset[str] = frozenset()
 
     @classmethod
     def extract(cls, text: str) -> QueryFeatures:
@@ -301,6 +356,8 @@ class QueryFeatures:
             entities=extract_entities(text),
             negated=has_negation(text),
             temporal=extract_temporal(text),
+            interrogative=extract_interrogative(text),
+            qualifiers=extract_qualifiers(text),
         )
 
 
@@ -328,6 +385,8 @@ class SemanticVerifier:
         *,
         verify_comparatives: bool | None = None,
         verify_temporal: bool | None = None,
+        verify_interrogative: bool | None = None,
+        verify_qualifiers: bool | None = None,
     ) -> None:
         """
         Args:
@@ -351,6 +410,16 @@ class SemanticVerifier:
             bool(getattr(settings, "verify_temporal", True))
             if verify_temporal is None
             else verify_temporal
+        )
+        self.check_interrogative = (
+            verify_interrogative
+            if verify_interrogative is not None
+            else bool(getattr(settings, "verify_interrogative", True))
+        )
+        self.check_qualifiers = (
+            verify_qualifiers
+            if verify_qualifiers is not None
+            else bool(getattr(settings, "verify_qualifiers", True))
         )
         self.min_entity_overlap = settings.min_entity_overlap
 
@@ -406,6 +475,38 @@ class SemanticVerifier:
                     "negation mismatch: query is "
                     f"{'negated' if asked.negated else 'affirmative'} but cached is "
                     f"{'negated' if cached.negated else 'affirmative'}"
+                )
+
+        if self.check_interrogative:
+            # Both sides must DECLARE a kind before a difference means anything.
+            # "How much does shipping cost" against "What is the shipping cost" is a
+            # genuine paraphrase where only one side is explicit; rejecting that
+            # costs recall and catches nothing.
+            ok = not (
+                asked.interrogative
+                and cached.interrogative
+                and asked.interrogative != cached.interrogative
+            )
+            checks["interrogative"] = ok
+            if not ok:
+                failures.append(
+                    "answer-kind mismatch: query asks for "
+                    f"{_fmt_set(asked.interrogative) or 'unspecified'} vs cached "
+                    f"{_fmt_set(cached.interrogative) or 'unspecified'}"
+                )
+
+        if self.check_qualifiers:
+            # Same reasoning: only a genuine disagreement rejects. "maximum" against
+            # "default" is one; "maximum" against an unqualified question is not.
+            ok = not (
+                asked.qualifiers and cached.qualifiers and asked.qualifiers != cached.qualifiers
+            )
+            checks["qualifiers"] = ok
+            if not ok:
+                failures.append(
+                    "qualifier mismatch: query asks for "
+                    f"{_fmt_set(asked.qualifiers) or 'unqualified'} vs cached "
+                    f"{_fmt_set(cached.qualifiers) or 'unqualified'}"
                 )
 
         if self.check_temporal:

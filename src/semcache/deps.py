@@ -10,6 +10,7 @@ Redis index width, and the provider backend decides which models are routable.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -211,9 +212,27 @@ async def build_app_state(settings: Settings) -> AppState:
     # --- cache ---------------------------------------------------------------
     backend: CacheBackend
     if settings.redis.enabled:
+        # The index is namespaced by the EMBEDDER, not just its width. Two backends can
+        # share a width while producing completely different vector spaces, and reusing
+        # one index across them yields silently meaningless similarity scores — a far
+        # worse failure than a cache miss. Switching backends now simply starts a new
+        # namespace, and the old entries expire on their own TTL.
+        space = hashlib.sha256(f"{embedder.name}:{embedder.dimensions}".encode()).hexdigest()[:8]
+        redis_settings = settings.redis.model_copy(
+            update={
+                "index_name": f"{settings.redis.index_name}:{space}",
+                "key_prefix": f"{settings.redis.key_prefix}:{space}",
+            }
+        )
+        log.info(
+            "cache.vector_namespace",
+            embedder=embedder.name,
+            dimensions=embedder.dimensions,
+            namespace=space,
+        )
         # The index width is the embedder's, not a config guess: an index built at one
         # width cannot serve vectors of another.
-        redis_backend = RedisBackend(settings.redis, dimensions=embedder.dimensions)
+        redis_backend = RedisBackend(redis_settings, dimensions=embedder.dimensions)
         try:
             # Creates the vector index. Doing it here, once, keeps the first user
             # request off the FT.CREATE path — and surfaces a misconfigured Redis at

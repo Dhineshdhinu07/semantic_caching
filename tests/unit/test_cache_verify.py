@@ -231,7 +231,15 @@ async def test_identical_queries_pass_every_check(verifier: SemanticVerifier) ->
     result = await verifier.verify(query, cached(query), similarity=1.0)
 
     assert result.passed
-    assert set(result.checks) == {"numbers", "comparatives", "entities", "negation", "temporal"}
+    assert set(result.checks) == {
+        "numbers",
+        "comparatives",
+        "entities",
+        "negation",
+        "interrogative",
+        "qualifiers",
+        "temporal",
+    }
 
 
 # ------------------------------------------------------------------- toggles
