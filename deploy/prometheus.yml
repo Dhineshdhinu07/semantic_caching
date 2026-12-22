@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: semcache-gateway
+    metrics_path: /metrics
+    static_configs:
+      # host.docker.internal reaches a gateway running on the host during local dev;
+      # swap for `semcache-api:8000` when running the api service in compose.
+      - targets: ["host.docker.internal:8000"]
+        labels:
+          service: semcache-gateway
+          env: local

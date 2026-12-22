@@ -1,0 +1,106 @@
+# Local and demo stack.
+#
+# Redis 8 is used rather than redis-stack: verified that redis:8-alpine ships the
+# `search` module in core (redis 8.12.2, redisearch.so loaded by default), so
+# FT.CREATE ... VECTOR HNSW ... COSINE works without a separate image.
+
+name: semcache
+
+services:
+  redis:
+    image: redis:8-alpine
+    container_name: semcache-redis
+    command:
+      - redis-server
+      - --save
+      - "60"
+      - "1000"
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - allkeys-lru          # the cache is disposable; evict rather than OOM
+      - --appendonly
+      - "no"
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: semcache-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-semcache}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-semcache}
+      POSTGRES_DB: ${POSTGRES_DB:-semcache}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-semcache} -d ${POSTGRES_DB:-semcache}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: semcache-api
+    profiles: ["full"]        # `docker compose up -d` brings up infra only, for local dev
+    environment:
+      SEMCACHE_APP__ENV: ${SEMCACHE_APP__ENV:-dev}
+      SEMCACHE_REDIS__URL: redis://redis:6379/0
+      SEMCACHE_POSTGRES__DSN: postgresql+asyncpg://${POSTGRES_USER:-semcache}:${POSTGRES_PASSWORD:-semcache}@postgres:5432/${POSTGRES_DB:-semcache}
+      SEMCACHE_PROVIDER__BACKEND: ${SEMCACHE_PROVIDER__BACKEND:-mock}
+      SEMCACHE_PROVIDER__API_KEY: ${SEMCACHE_PROVIDER__API_KEY:-}
+      SEMCACHE_SECURITY__DEV_API_KEY: ${SEMCACHE_SECURITY__DEV_API_KEY:-local-dev-key}
+      SEMCACHE_TELEMETRY__LOG_FORMAT: json
+      HF_HOME: /models
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - model-cache:/models    # persist embedding weights across container rebuilds
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz', timeout=3).status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 40s        # first boot loads embedding weights
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: semcache-prometheus
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  pg-data:
+  model-cache:
+  prom-data:
