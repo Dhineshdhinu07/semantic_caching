@@ -1,0 +1,77 @@
+# Model catalogue and tariffs.
+#
+# !!  VERIFY BEFORE TRUSTING ANY COST FIGURE  !!
+# These per-million-token prices are placeholders. Check the current numbers at
+# https://ai.google.dev/gemini-api/docs/pricing and update this file. A wrong value
+# here silently corrupts every cost and savings figure on the dashboard.
+#
+# This file is hot-reloadable config, not code: correcting a price needs no deploy.
+
+# The model the naive policy would use for everything. Counterfactual "what this
+# would have cost without the gateway" is computed against it.
+baseline_model: gemini-2.5-pro
+
+models:
+  # ----------------------------------------------------------------- gemini
+  - id: gemini-2.5-flash-lite
+    provider: gemini
+    tier: small
+    input_cost_per_mtok: 0.10
+    output_cost_per_mtok: 0.40
+    max_output_tokens: 8192
+    context_window: 1000000
+    avg_latency_ms: 700
+    quality_score: 0.72        # measured by evals/, not vendor marketing
+    enabled: true
+
+  - id: gemini-2.5-flash
+    provider: gemini
+    tier: medium
+    input_cost_per_mtok: 0.30
+    output_cost_per_mtok: 2.50
+    max_output_tokens: 8192
+    context_window: 1000000
+    avg_latency_ms: 1200
+    quality_score: 0.86
+    enabled: true
+
+  - id: gemini-2.5-pro
+    provider: gemini
+    tier: large
+    input_cost_per_mtok: 1.25
+    output_cost_per_mtok: 10.00
+    max_output_tokens: 8192
+    context_window: 1000000
+    avg_latency_ms: 3500
+    quality_score: 0.95
+    enabled: true
+
+  # ------------------------------------------------------------------- mock
+  # Deterministic stand-ins so the gateway runs end-to-end with zero API keys.
+  # Priced identically to their gemini counterparts so demo numbers stay realistic.
+  - id: mock-small
+    provider: mock
+    tier: small
+    input_cost_per_mtok: 0.10
+    output_cost_per_mtok: 0.40
+    avg_latency_ms: 120
+    quality_score: 0.72
+    enabled: true
+
+  - id: mock-medium
+    provider: mock
+    tier: medium
+    input_cost_per_mtok: 0.30
+    output_cost_per_mtok: 2.50
+    avg_latency_ms: 200
+    quality_score: 0.86
+    enabled: true
+
+  - id: mock-large
+    provider: mock
+    tier: large
+    input_cost_per_mtok: 1.25
+    output_cost_per_mtok: 10.00
+    avg_latency_ms: 400
+    quality_score: 0.95
+    enabled: true
