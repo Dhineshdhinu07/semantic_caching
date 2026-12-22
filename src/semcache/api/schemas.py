@@ -212,14 +212,22 @@ class StatsSummaryBody(BaseModel):
 
 
 class StatsBucketBody(BaseModel):
+    """One time bucket.
+
+    ``hit_ratio``, ``p95_ms`` and ``avg_ms`` are null when ``requests`` is 0. A bucket
+    with no traffic has no hit ratio and no latency; reporting 0 would draw a crash to
+    zero on the chart and make a quiet gateway look like a broken one. Clients must
+    render null as a gap in the line, not as zero.
+    """
+
     bucket: datetime
     requests: int
-    hit_ratio: float
+    hit_ratio: float | None
     cost_usd: float
     baseline_usd: float
     saved_usd: float
-    p95_ms: float
-    avg_ms: float
+    p95_ms: float | None
+    avg_ms: float | None
 
 
 class StatsModelBody(BaseModel):

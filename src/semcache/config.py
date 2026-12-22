@@ -13,8 +13,9 @@ import functools
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, Literal
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -53,6 +54,23 @@ class RedisSettings(BaseModel):
     key_prefix: str = "semcache"
     index_name: str = "idx:semcache"
     health_check_interval_s: int = 30
+
+    @field_validator("url")
+    @classmethod
+    def _must_be_db_zero(cls, v: str) -> str:
+        """RediSearch refuses FT.CREATE on any database but 0.
+
+        Without this check a URL ending in /1 fails at runtime with
+        "Cannot create index on db != 0", which reads like a permissions problem
+        and sends you looking in the wrong place.
+        """
+        path = urlparse(v).path.strip("/")
+        if path and path != "0":
+            raise ValueError(
+                f"redis.url must use database 0 (got /{path}): "
+                "the Redis query engine cannot create a vector index on another db"
+            )
+        return v
 
 
 class PostgresSettings(BaseModel):

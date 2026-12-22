@@ -64,8 +64,15 @@ def configure_logging(settings: TelemetrySettings) -> None:
         else structlog.dev.ConsoleRenderer(colors=True)
     )
 
+    # wrap_for_formatter (not the renderer) must terminate this chain: the stdlib
+    # handler below renders. Rendering in both places prints every line twice, once
+    # nested inside the other.
     structlog.configure(
-        processors=[*shared, structlog.processors.format_exc_info, renderer],
+        processors=[
+            *shared,
+            structlog.processors.format_exc_info,
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
         wrapper_class=structlog.make_filtering_bound_logger(level),
         logger_factory=structlog.stdlib.LoggerFactory(),
         cache_logger_on_first_use=True,

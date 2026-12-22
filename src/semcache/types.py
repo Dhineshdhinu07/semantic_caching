@@ -152,6 +152,10 @@ class QueryResponse:
     latency_ms: float
     route_reason: RouteReason
     similarity: float | None = None
+    cache_ms: float = 0.0
+    embed_ms: float = 0.0
+    provider_ms: float = 0.0
+    complexity_score: float | None = None
     escalated: bool = False
     cached_at: datetime | None = None
     warnings: tuple[str, ...] = ()
