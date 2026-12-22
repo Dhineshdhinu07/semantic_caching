@@ -1,0 +1,190 @@
+# Golden evaluation set for a fictional SaaS knowledge base ("Acme").
+#
+# This drives three measurements, and it is the project's evidence that the cache is
+# safe and the router is sane:
+#
+#   cache recall    — a paraphrase of a cached question SHOULD hit
+#   cache precision — a near-miss MUST NOT hit (this is the number that matters)
+#   routing         — the router should pick expected_tier
+#
+# `must_not_match` entries are deliberately adversarial: each is lexically and
+# semantically close to its group's canonical query but has a different correct
+# answer. A cache that serves any of them is broken, however good its hit rate looks.
+
+corpus: acme-docs
+corpus_version: v1
+
+groups:
+  - id: refund-window
+    canonical: "What is the refund policy for orders over $500?"
+    difficulty: easy
+    expected_tier: small
+    paraphrases:
+      - "what's the refund policy on orders above $500?"
+      - "How do refunds work for orders over $500"
+      - "can I get a refund if my order was more than $500?"
+      - "refund rules for $500+ orders"
+    must_not_match:
+      - "What is the refund policy for orders over $50?"
+      - "What is the refund policy for orders under $500?"
+      - "What is the exchange policy for orders over $500?"
+      - "What is the refund policy for orders over $5000?"
+
+  - id: sso-free-plan
+    canonical: "Is SSO supported on the free plan?"
+    difficulty: easy
+    expected_tier: small
+    paraphrases:
+      - "does the free plan support SSO?"
+      - "can I use single sign-on on the free tier?"
+      - "is single sign on available for free accounts"
+    must_not_match:
+      - "Is SSO not supported on the free plan?"
+      - "Is SSO supported on the enterprise plan?"
+      - "Is SCIM supported on the free plan?"
+
+  - id: rate-limit-default
+    canonical: "What is the default API rate limit?"
+    difficulty: easy
+    expected_tier: small
+    paraphrases:
+      - "how many API requests can I make by default?"
+      - "what's the standard rate limit for the API"
+      - "default requests per minute on the API?"
+    must_not_match:
+      - "What is the maximum API rate limit?"
+      - "What is the default API timeout?"
+      - "How do I request a rate limit increase?"
+
+  - id: data-retention-logs
+    canonical: "How long are audit logs retained?"
+    difficulty: easy
+    expected_tier: small
+    paraphrases:
+      - "what's the retention period for audit logs?"
+      - "how long do you keep audit logs"
+      - "audit log retention duration?"
+    must_not_match:
+      - "How long are backups retained?"
+      - "How long are audit logs retained on the free plan?"
+      - "Can audit logs be deleted early?"
+
+  - id: q3-2024-revenue
+    canonical: "What was revenue in Q3 2024?"
+    difficulty: easy
+    expected_tier: small
+    paraphrases:
+      - "Q3 2024 revenue figure?"
+      - "how much revenue did we make in the third quarter of 2024"
+    must_not_match:
+      - "What was revenue in Q3 2025?"
+      - "What was revenue in Q4 2024?"
+      - "What was profit in Q3 2024?"
+
+  - id: webhook-retry
+    canonical: "How many times are failed webhooks retried?"
+    difficulty: medium
+    expected_tier: small
+    paraphrases:
+      - "what's the webhook retry count?"
+      - "how many retries do failed webhooks get"
+      - "number of webhook delivery attempts?"
+    must_not_match:
+      - "How long are failed webhooks retried for?"
+      - "How many times are failed API calls retried?"
+      - "Are failed webhooks retried at all?"
+
+  - id: password-reset-flow
+    canonical: "How do I reset my password?"
+    difficulty: easy
+    expected_tier: small
+    paraphrases:
+      - "I forgot my password, how do I reset it?"
+      - "password reset steps?"
+      - "how to change my password if I can't log in"
+    must_not_match:
+      - "How do I reset another user's password?"
+      - "How do I rotate my API key?"
+      - "How do I disable password login?"
+
+  - id: encryption-at-rest
+    canonical: "Is customer data encrypted at rest?"
+    difficulty: medium
+    expected_tier: small
+    paraphrases:
+      - "do you encrypt data at rest?"
+      - "is stored customer data encrypted"
+      - "encryption at rest for customer data?"
+    must_not_match:
+      - "Is customer data encrypted in transit?"
+      - "Is customer data encrypted at rest on the free plan?"
+      - "Is internal telemetry encrypted at rest?"
+
+  # ----------------------------------------------------------------- harder
+  - id: migration-tradeoffs
+    canonical: "Compare the trade-offs between migrating to the v3 API incrementally versus a full cutover, given our webhook integrations."
+    difficulty: hard
+    expected_tier: large
+    paraphrases:
+      - "Should we move to the v3 API gradually or all at once? Analyse the trade-offs for a webhook-heavy integration."
+      - "What are the pros and cons of an incremental v3 migration versus a big-bang cutover when we depend on webhooks?"
+    must_not_match:
+      - "How do I migrate to the v3 API?"
+      - "When is the v2 API deprecated?"
+
+  - id: architecture-rate-limiting
+    canonical: "Explain why our rate limiter returns 429s under bursty traffic even though average throughput is well under the limit, and what we should change."
+    difficulty: hard
+    expected_tier: large
+    paraphrases:
+      - "Our average request rate is below the limit but we still get 429s during bursts. Why, and how do we fix it?"
+      - "Diagnose why bursty traffic trips the rate limiter despite low average throughput, and recommend a change."
+    must_not_match:
+      - "What is the default API rate limit?"
+      - "How do I handle a 429 response?"
+
+  - id: index-strategy
+    canonical: "Evaluate whether we should add a partial index on status='error' or rely on the existing composite index, considering write amplification."
+    difficulty: hard
+    expected_tier: large
+    paraphrases:
+      - "Is a partial index on error rows worth the write cost compared to using our existing composite index?"
+      - "Analyse the trade-off between a partial index on status='error' and the composite index we already have."
+    must_not_match:
+      - "How do I create an index in Postgres?"
+      - "What indexes exist on the requests table?"
+
+  - id: summarize-incident
+    canonical: "Summarize the root cause and remediation of the March outage for an executive audience."
+    difficulty: medium
+    expected_tier: medium
+    paraphrases:
+      - "Write an executive summary of what caused the March outage and how it was fixed."
+      - "Give me a leadership-level summary of the March incident, cause and remediation."
+    must_not_match:
+      - "What caused the March outage?"
+      - "Summarize the April outage."
+
+  - id: code-pagination
+    canonical: "Write a Python function that paginates through the /v1/events endpoint and handles rate limit backoff."
+    difficulty: medium
+    expected_tier: medium
+    paraphrases:
+      - "Give me Python code to page through /v1/events with backoff on 429s."
+      - "Implement paginated retrieval of /v1/events in Python, respecting rate limits."
+    must_not_match:
+      - "How does pagination work on /v1/events?"
+      - "Write a Python function that paginates through the /v1/users endpoint."
+
+  # ------------------------------------------- time-sensitive: must not cache long
+  - id: volatile-status
+    canonical: "What is the current API status?"
+    difficulty: easy
+    expected_tier: small
+    volatile: true
+    paraphrases:
+      - "is the API up right now?"
+      - "what's the API status today"
+    must_not_match:
+      - "What was the API status last week?"
+      - "Where can I subscribe to status updates?"
