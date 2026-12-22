@@ -1,0 +1,166 @@
+/*
+ * The entire visual language of the dashboard lives in this block.
+ * No colour, font-family, radius, spacing step or shadow is declared anywhere
+ * else in the project: every other rule references var(--...) only, and the
+ * charts read these same custom properties at runtime via lib/theme.ts.
+ *
+ * Re-theming means editing this file and nothing else.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ---- Type ---- */
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+
+  --text-xs: 0.6875rem;
+  --text-sm: 0.75rem;
+  --text-base: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.75rem;
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ---- Space ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.5rem;
+  --space-8: 3.5rem;
+
+  /* ---- Radius ---- */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* ---- Surfaces and text ---- */
+  --bg: #0b0f14;
+  --bg-sunken: #070a0e;
+  --surface: #111821;
+  --surface-raised: #16202b;
+  --surface-hover: #1b2633;
+  --border: #1f2b37;
+  --border-strong: #2c3b4b;
+
+  --text: #e8eef5;
+  --text-secondary: #a4b2c3;
+  --text-muted: #7c8c9f;
+
+  /* ---- Intent ---- */
+  --accent: #5aa2ff;
+  --accent-quiet: #15304f;
+  --positive: #3ddc97;
+  --warning: #f5a623;
+  --negative: #ff6f6f;
+  --focus: #8dbcff;
+
+  /* ---- Cache tiers ---- */
+  --tier-local: #a78bfa;
+  --tier-exact: #3ddc97;
+  --tier-semantic: #5aa2ff;
+  --tier-miss: #64748b;
+
+  /* ---- Model tiers ---- */
+  --model-small: #3ddc97;
+  --model-medium: #5aa2ff;
+  --model-large: #f5a623;
+
+  /* ---- Charts (literal values, mirrored from the palette above, because
+         lib/theme.ts hands these to SVG attributes at runtime) ---- */
+  --chart-actual: #5aa2ff;
+  --chart-saved: #3ddc97;
+  --chart-baseline: #93a3b5;
+  --chart-hit: #3ddc97;
+  --chart-p95: #f5a623;
+  --chart-avg: #5aa2ff;
+  --chart-grid: #1c2733;
+  --chart-axis: #7c8c9f;
+  --chart-cursor: #44596f;
+
+  /* ---- Depth ---- */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 16px 40px rgb(0 0 0 / 0.45);
+  --overlay-scrim: rgb(0 0 0 / 0.55);
+  --skeleton-base: #182230;
+  --skeleton-sheen: rgb(255 255 255 / 0.06);
+  --row-error-wash: rgb(255 111 111 / 0.08);
+  --row-hover-wash: rgb(255 255 255 / 0.03);
+  --badge-wash: rgb(255 255 255 / 0.07);
+
+  /* ---- Motion ---- */
+  --duration-fast: 120ms;
+  --duration-slow: 1100ms;
+  --ease-out: cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+/*
+ * Optional light theme. Nothing toggles it yet; setting data-theme="light" on
+ * <html> is enough to re-skin the whole page. Charts read their colours once at
+ * first paint, so a runtime switch would need a reload.
+ */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f6f8fb;
+  --bg-sunken: #eceff4;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-hover: #f1f4f8;
+  --border: #dde3ea;
+  --border-strong: #c3ccd7;
+
+  --text: #121923;
+  --text-secondary: #46566a;
+  --text-muted: #647587;
+
+  --accent: #1d6ff2;
+  --accent-quiet: #dde9fd;
+  --positive: #0f9d63;
+  --warning: #b36b00;
+  --negative: #cf3b3b;
+  --focus: #1d6ff2;
+
+  --tier-local: #7c5cf0;
+  --tier-exact: #0f9d63;
+  --tier-semantic: #1d6ff2;
+  --tier-miss: #8392a3;
+
+  --model-small: #0f9d63;
+  --model-medium: #1d6ff2;
+  --model-large: #b36b00;
+
+  --chart-actual: #1d6ff2;
+  --chart-saved: #0f9d63;
+  --chart-baseline: #647587;
+  --chart-hit: #0f9d63;
+  --chart-p95: #b36b00;
+  --chart-avg: #1d6ff2;
+  --chart-grid: #e4e9ef;
+  --chart-axis: #647587;
+  --chart-cursor: #b6c0cc;
+
+  --shadow-1: 0 1px 2px rgb(16 24 32 / 0.08);
+  --shadow-2: 0 16px 40px rgb(16 24 32 / 0.12);
+  --skeleton-base: #e7ecf2;
+  --skeleton-sheen: rgb(255 255 255 / 0.7);
+  --row-error-wash: rgb(207 59 59 / 0.07);
+  --row-hover-wash: rgb(16 24 32 / 0.03);
+  --badge-wash: rgb(16 24 32 / 0.06);
+}
