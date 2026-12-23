@@ -61,6 +61,12 @@ survive a set of cheap deterministic checks on the two questions: numbers, compa
 (over vs under), named entities, negation, dates, what kind of answer is being asked for
 (how *long* vs how *many times*), and qualifiers (maximum vs default).
 
+![Four curl calls against the gateway: the same question returns miss then local, a paraphrase returns semantic at 0.9694 similarity, and the $50 variant is correctly rejected by the gate](docs/images/cache-tiers.gif)
+
+All four tiers in one sitting, and those are real response headers from a running
+gateway. The last one is the one that matters: same shape of question, one number
+changed, and the gate refuses to reuse the answer.
+
 Here's what that buys, measured by `evals/calibrate.py`:
 
 | Threshold | Precision with the gate | Without it | False hits |
@@ -124,9 +130,8 @@ curl -X POST localhost:8000/api/v1/query \
   -d '{"query":"What is the refund policy for orders over $500?"}'
 ```
 
-Ask it twice and watch `X-Cache` go from `miss` to `local`. Ask a paraphrase, watch it say
-`semantic`. Then ask the `$50` version and watch it correctly refuse to reuse the answer.
-That last one is the whole project in a single curl.
+Ask it twice, then ask a paraphrase, then ask the `$50` version. That's the sequence in
+the GIF above, and it's the whole project in four curls.
 
 Dashboard at `/dashboard`, metrics at `/metrics`, OpenAPI at `/docs`. The dashboard asks
 for a tenant key on first load and keeps it in `sessionStorage` for that tab only.
