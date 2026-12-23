@@ -216,4 +216,4 @@ different caching story entirely.
 
 ## Licence
 
-MIT
+MIT. See [LICENSE](LICENSE).
