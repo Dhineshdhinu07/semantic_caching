@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { CacheTierMix, HitRatioChart } from './components/CacheCharts';
 import { CostLedger } from './components/CostLedger';
+import { ApiKeyBar } from './components/ApiKeyBar';
 import { DemoBanner } from './components/DemoBanner';
 import { HeroRow } from './components/HeroRow';
 import { LatencyChart, QuantileRow } from './components/LatencyPanel';
@@ -31,6 +32,12 @@ export default function App() {
 
   const { range } = stats;
 
+  // The gateway distinguishes "unreachable" (demo mode) from "refused" (needs a key).
+  // Only the second is something the operator can act on here.
+  const unauthorised = [stats.summary, stats.health, stats.timeseries].some(
+    (resource) => resource.status === 'error' && resource.message.startsWith('Not authorised'),
+  );
+
   return (
     <div className="app">
       <a className="skip-link" href="#main">
@@ -51,6 +58,7 @@ export default function App() {
 
       <main className="main" id="main">
         {stats.demo ? <DemoBanner reason={stats.demo} /> : null}
+        <ApiKeyBar unauthorised={unauthorised} onSaved={stats.refresh} />
 
         <CostLedger
           summary={stats.summary}
