@@ -22,6 +22,9 @@ dependencies = [
     "numpy>=2.1",
     "pyyaml>=6.0",
     "sentence-transformers>=3.3",
+    # Declared directly, though sentence-transformers would pull it anyway: uv sources
+    # only apply to direct dependencies, and we care a great deal which build we get.
+    "torch>=2.0",
     "google-genai",
 ]
 
@@ -43,6 +46,21 @@ dev = [
     "pytest-mock>=3.14",
     "types-pyyaml>=6.0",
 ]
+
+# ----------------------------------------------------------------- uv sources
+# sentence-transformers pulls torch, and torch's default Linux wheel carries the full
+# CUDA runtime: 3.5 GB of nvidia-* packages in a gateway that runs embeddings on CPU.
+# That took the production image to 10.6 GB.
+#
+# Scoped to Linux on purpose. macOS torch wheels on PyPI are already CPU-only, and
+# forcing this index there would break resolution for local development.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["hatchling"]
