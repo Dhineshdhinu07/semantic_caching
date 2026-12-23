@@ -272,9 +272,16 @@ async def test_model_mix_shares_sum_to_one(database: Database) -> None:
     rows = await PostgresStatsRepository(database).model_mix(
         TENANT, since=until - timedelta(hours=1), until=until
     )
-    assert {r["model"] for r in rows} == {"small-1", "cached"}
+    # Only models that actually reached a provider. The fixture's "cached" rows are
+    # semantic cache hits carrying the model that first answered them; counting those
+    # would claim provider calls that never happened, which is what this panel is
+    # explicitly about.
+    assert {r["model"] for r in rows} == {"small-1"}
     assert set(rows[0]) == {"model", "tier", "requests", "cost_usd", "avg_latency_ms", "share"}
     assert sum(r["share"] for r in rows) == pytest.approx(1.0)
+    # Shares are a fraction of ROUTED requests, so they still sum to 1 over the
+    # smaller population.
+    assert sum(r["requests"] for r in rows) == 5
 
 
 # -------------------------------------------------------------------- recent
