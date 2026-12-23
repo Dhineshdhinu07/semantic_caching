@@ -52,6 +52,20 @@ upstream call that did not happen.
   deliberately favourable; a workload of entirely unique questions would show routing
   savings only.
 
+## Container
+
+| | |
+|---|---|
+| Image size | **2.29 GB** (was 10.6 GB before pinning CPU-only torch) |
+| Cold start to healthy | ~6 s, weights baked at build time |
+| Runs as | non-root, uid 1001 |
+| Network needed at runtime | none for embeddings (`HF_HUB_OFFLINE=1`) |
+
+The 8.3 GB saved was 3.5 GB of `nvidia-*` CUDA packages plus triton, pulled in by
+torch's default Linux wheel into a gateway that runs embeddings on CPU. Nothing in a
+test suite or a dashboard reports that; it only shows up if you measure inside the
+built image.
+
 ## Cache safety
 
 `uv run python evals/run.py`, measured through HTTP against the running gateway:

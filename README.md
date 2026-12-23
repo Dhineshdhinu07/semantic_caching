@@ -157,8 +157,21 @@ uv run python evals/calibrate.py  # threshold sweep with and without the gate
 uv run python bench/load.py       # latency and cost table
 ```
 
-560 unit tests run with no network, no Redis, no Postgres and no model download.
-mypy runs in strict mode across `src`, `tests`, `bench` and `evals`.
+575 unit tests run with no network, no Redis, no Postgres and no model download.
+43 integration tests run against real Redis and Postgres. mypy runs in strict mode
+across `src`, `tests`, `bench` and `evals`.
+
+The container is verified by running it, not by building it:
+
+```bash
+docker build -t semcache-gateway .
+docker run --rm -p 8000:8000 --network semcache_default \
+  -e SEMCACHE_REDIS__URL=redis://redis:6379/0 \
+  -e SEMCACHE_SECURITY__DEV_API_KEY=local-dev-key semcache-gateway
+```
+
+2.29 GB, non-root, healthy in ~6 seconds, embedding weights baked at build time so it
+needs no network at runtime (`HF_HUB_OFFLINE=1`).
 
 ## Documentation
 
