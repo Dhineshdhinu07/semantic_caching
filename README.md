@@ -1,13 +1,15 @@
 # semcache-gateway
 
-**Semantic caching and cost-aware model routing for RAG services.**
+Semantic caching and cost-aware model routing for RAG services.
 
-A gateway that sits between a RAG application and an LLM provider. It answers as many
-requests as possible without calling a model at all, routes the rest to the cheapest
-model that can still answer correctly, and reports cost and latency per request against
-a measured counterfactual.
+This sits between a RAG app and the LLM. It tries hard not to call the model at all. When
+it has to, it picks the cheapest one that can actually answer the question, and it records
+what every request cost against what it would have cost without any of this.
 
-This is the layer that decides whether a RAG product is affordable at scale.
+![Dashboard: $3.95 saved over 24 hours against a $4.66 no-cache baseline, 53.6% cache hit ratio, p95 290ms](docs/images/dashboard.png)
+
+That shaded band is the whole product: the gap between what you spent and what you would
+have spent. Figures are live from the gateway, served at `/dashboard`.
 
 ```
                     ┌──────────────────────────────────────────┐
@@ -21,84 +23,98 @@ This is the layer that decides whether a RAG product is affordable at scale.
                          cost, latency, route reason → dashboard
 ```
 
-## Measured results
+## What it saves
 
 400 requests, concurrency 16, local `all-MiniLM-L6-v2` embeddings, mock provider, cold
-start (gateway restarted and Redis flushed before each run). Full method and caveats in
-[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+start before every run. Method and caveats in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-| Configuration | Cost | Saved |
+| Setup | Cost | Saved |
 |---|---|---|
-| Naive: no cache, baseline model | $0.3998 | — |
+| No cache, big model every time | $0.3998 | |
 | Routing only | $0.1415 | 64.6% |
-| **Routing + cache** | **$0.0460** | **88.5%** |
+| Routing plus cache | $0.0460 | 88.5% |
 
-Routing contributes 64.6 points; caching adds a further 23.9. Cost is deterministic and
-reproducible to the cent — the mock provider and the workload are both seeded.
+Routing does most of the work at 64.6 points. Caching adds another 23.9. Those numbers
+are reproducible to the cent, because both the workload and the mock provider are seeded.
 
-**Cache safety: 0 false hits in 36 adversarial near-misses (precision 1.000).**
+The number I care about more: zero false hits across 36 adversarial near-misses.
 
-Latency is deliberately **not** headlined. Two cold runs of the same workload gave p95
-383 ms and 606 ms; the spread is machine load, and the figure is dominated by the mock
-provider's simulated delay. Cache hits never reach a model, which is the claim that
-survives contact with a real provider.
+I left latency out of the headline on purpose. Two identical cold runs gave p95 of 383ms
+and 606ms, which tells you about my laptop rather than about the gateway, and most of it
+is the mock provider's fake delay anyway. The honest version is simpler: cache hits never
+touch a model.
 
-## The hard part: similarity is not equivalence
+## The part that's actually hard
 
-These two questions embed at ~0.94 cosine similarity and have different correct answers:
+These two questions sit at roughly 0.94 cosine similarity:
 
-> "What is the refund policy for orders over **$500**?"
-> "What is the refund policy for orders over **$50**?"
+> What is the refund policy for orders over $500?
+>
+> What is the refund policy for orders over $50?
 
-Any threshold loose enough to catch real paraphrases is loose enough to serve this
-wrong. A semantic cache without a verification layer is a machine for confidently
-returning the wrong answer — and it will pass a demo, because a false hit looks like a
-latency win on every dashboard.
+Different answers. Any threshold loose enough to catch real paraphrases will serve one of
+these for the other, and it will look fine on every dashboard you have, because a wrong
+answer delivered fast is indistinguishable from a right answer delivered fast.
 
-So a candidate that clears the threshold must then survive deterministic checks:
-**numbers**, **comparatives** (over vs under), **entities**, **negation**, **temporal**
-(2024 vs 2025), **interrogative** (how *long* vs how *many times*) and **qualifiers**
-(maximum vs default).
+That's why the threshold isn't the last word here. Anything that clears it then has to
+survive a set of cheap deterministic checks on the two questions: numbers, comparatives
+(over vs under), named entities, negation, dates, what kind of answer is being asked for
+(how *long* vs how *many times*), and qualifiers (maximum vs default).
 
-What the gate is worth, measured by `evals/calibrate.py`:
+Here's what that buys, measured by `evals/calibrate.py`:
 
-| Threshold | Precision with gate | Precision without | False hits |
+| Threshold | Precision with the gate | Without it | False hits |
 |---|---|---|---|
 | 0.90 | 0.900 | 0.500 | 1 → 9 |
-| **0.92** | **1.000** | 0.455 | **0 → 6** |
+| 0.92 | 1.000 | 0.455 | 0 → 6 |
 
-At the operating threshold the gate eliminates every false hit **at zero cost to
-recall**. The threshold alone cannot do this.
+At the threshold I ship, the gate removes every false hit and costs nothing in recall.
+Tightening the threshold alone cannot do that.
 
-And before you enable it on real traffic, **shadow mode** finds the hit, records what
-*would* have been served, and returns a miss anyway — so you measure your own false-hit
-rate before risking it on users.
+Before you turn any of this on against real traffic there's shadow mode, which finds
+the hit, writes down what it would have served, and then returns a miss anyway. Run it for
+a day, look at what it would have done, and only then enforce.
 
 ## Routing
 
-A complexity score in [0,1] from explainable features — length, question type,
-reasoning markers, multi-part structure, context size, entity density — maps to a model
-tier. Easy corpus maxes at 0.128; hard corpus bottoms at 0.789, against 0.35/0.70
-thresholds.
+A query gets a complexity score between 0 and 1 from features you can read off: length,
+question type, reasoning markers, how many sub-questions it has, context size, entity
+density. On my tuning corpora the easy questions top out at 0.128 and the hard ones bottom
+out at 0.789, against tier thresholds of 0.35 and 0.70. There's a test that keeps that gap
+above 0.40 so scores can't drift onto a boundary and start flapping between tiers.
 
-The signal that isn't off the shelf: **neighborhood difficulty**. Before routing, the
-router asks the same vector index the cache already maintains how the *k* most similar
-past queries actually went, and how often the cheap model's answer had to be escalated.
-Difficulty is learned from your own traffic on infrastructure already paid for. With no
-history it returns `None` rather than a fabricated number.
+The bit I'm actually pleased with is the difficulty signal. Before routing, the
+router asks the same vector index the cache already maintains how the ten most similar
+past questions went, and how often the cheap model's answer had to be escalated. You get a
+difficulty signal learned from your own traffic, on infrastructure you already paid for.
+With no history it returns nothing rather than inventing a number.
 
-Guards sit on top: a daily budget that degrades to the cheapest tier and then refuses, a
-latency guard that steps down exactly one tier, and an escalation ceiling enforced on
-the *projected* rate so a bad day upstream cannot quietly double the bill.
+![Latency, model mix and routing health: p50 109ms, p95 290ms, 8.5% escalation across 2,179 routed requests](docs/images/dashboard-routing.png)
 
-## Quick start
+Three guards sit on top of that.
 
-No API key required — the mock provider is deterministic and runs fully offline.
+A tenant past their daily budget drops to the cheapest tier, and past 1.5x of it they get
+refused outright. An overrun is usually just a busy day, and cutting someone off
+mid-incident is worse than eating a few dollars. Past 1.5x the degraded path clearly isn't
+converging, so that's where I stop being generous.
+
+The latency guard steps down exactly one tier, never straight to the smallest. Drop a hard
+question from the big model to the small one and you get an answer weak enough to escalate,
+so you end up back on the big model having paid for both. Took me a while to see that.
+
+The escalation ceiling is checked against the projected rate, not the actual one, because
+checking afterwards means the money is already gone. It carries smoothing priors too.
+Without them the first escalation in a fresh window reads as 100% and jams the breaker shut
+for good.
+
+## Running it
+
+No API key needed. The mock provider is deterministic and works offline.
 
 ```bash
 make up          # redis + postgres, waits for health, creates the test database
 make dev         # venv, dependencies, pre-commit hooks
-make migrate     # apply database migrations
+make migrate
 uv run uvicorn semcache.main:app --reload
 ```
 
@@ -108,100 +124,90 @@ curl -X POST localhost:8000/api/v1/query \
   -d '{"query":"What is the refund policy for orders over $500?"}'
 ```
 
-Ask it again and watch `X-Cache` go from `miss` to `local`. Ask a paraphrase and watch
-it go to `semantic`. Ask the `$50` version and watch it correctly stay a `miss`.
+Ask it twice and watch `X-Cache` go from `miss` to `local`. Ask a paraphrase, watch it say
+`semantic`. Then ask the `$50` version and watch it correctly refuse to reuse the answer.
+That last one is the whole project in a single curl.
 
-Dashboard at `/dashboard`, Prometheus metrics at `/metrics`, OpenAPI at `/docs`.
+Dashboard at `/dashboard`, metrics at `/metrics`, OpenAPI at `/docs`. The dashboard asks
+for a tenant key on first load and keeps it in `sessionStorage` for that tab only.
 
-The dashboard asks for a tenant API key the first time it loads (`local-dev-key` in
-development). It is held in `sessionStorage` for that tab only and sent as `X-API-Key`.
-For local work, `dashboard/.env.local` with `VITE_API_KEY=local-dev-key` skips the
-prompt — never put a production key there, it is baked into the bundle at build time.
+For real models, set `SEMCACHE_PROVIDER__BACKEND=gemini` and `SEMCACHE_PROVIDER__API_KEY`.
+Check the rates in `config/pricing.yaml` first. They're placeholders, and a stale tariff
+quietly corrupts every cost figure on the dashboard.
 
-To use real models, set `SEMCACHE_PROVIDER__BACKEND=gemini` and
-`SEMCACHE_PROVIDER__API_KEY=...`. **Verify the rates in `config/pricing.yaml` first** —
-they are placeholders, and a stale tariff silently corrupts every cost figure.
-
-## How it is built
+## How it's built
 
 | | |
 |---|---|
-| **Gateway** | Python 3.12, FastAPI, async throughout |
-| **Cache** | Redis 8 core query engine (HNSW, cosine, TAG-filtered by tenant) |
-| **Embeddings** | `sentence-transformers` locally, in a thread pool |
-| **Telemetry** | Postgres via async SQLAlchemy, batched off the hot path |
-| **Metrics** | Prometheus, on a dedicated registry |
-| **Dashboard** | React 18 + TypeScript strict + Vite |
+| Gateway | Python 3.12, FastAPI, async throughout |
+| Cache | Redis 8 query engine, HNSW, cosine, filtered by tenant |
+| Embeddings | sentence-transformers, locally, in a thread pool |
+| Telemetry | Postgres via async SQLAlchemy, batched off the hot path |
+| Metrics | Prometheus, on its own registry |
+| Dashboard | React 18, TypeScript strict, Vite |
 
-Redis 8 was chosen after verifying that `redis:8-alpine` ships the search module in
-core — `FT.CREATE ... VECTOR HNSW ... COSINE` returns OK on a stock container, so no
-`redis-stack` image is needed.
+I picked Redis 8 after checking rather than assuming. `redis:8-alpine` ships the search
+module in core, so `FT.CREATE ... VECTOR HNSW ... COSINE` returns OK on a stock container
+and you don't need the redis-stack image.
 
-## Failure posture
+## When things break
 
-The cache is an optimization, never a dependency.
+The cache is an optimization. It is never a dependency.
 
-| Dependency down | Behaviour |
+| What's down | What happens |
 |---|---|
-| Redis | Serve uncached. Log once per outage, not per request. Never a 5xx. |
-| Postgres | Telemetry buffers and optionally spills to disk. Requests unaffected. |
-| Provider | Timeout → jittered retry → circuit opens → fail fast, typed error. |
-| Embedder | L2 skipped; L0 and L1 keep serving. |
-| At capacity | Shed with 503 + `Retry-After` rather than queue work that will time out. |
+| Redis | Serves uncached. Logs once per outage, not once per request. Never a 5xx. |
+| Postgres | Telemetry buffers, optionally spills to disk. Requests don't notice. |
+| Provider | Timeout, jittered retry, circuit opens, fails fast with a typed error. |
+| Embedder | L2 goes away. L0 and L1 keep serving. |
+| At capacity | Sheds with a 503 and `Retry-After` instead of queueing work that will time out anyway. |
 
-A test injects a backend that always raises and asserts requests still succeed.
+There's a test that injects a cache backend which always raises, and asserts requests still
+succeed.
 
 ## Tests
 
 ```bash
-make check       # lint + strict mypy + 560 unit tests, no infrastructure needed
-make test-all    # adds integration tests against real Redis and Postgres
-uv run python evals/run.py        # cache precision/recall and routing accuracy
-uv run python evals/calibrate.py  # threshold sweep with and without the gate
-uv run python bench/load.py       # latency and cost table
+make check       # lint, strict mypy, 575 unit tests, no infrastructure
+make test-all    # adds 43 integration tests against real Redis and Postgres
+uv run python evals/run.py        # cache precision and recall, routing accuracy
+uv run python evals/calibrate.py  # threshold sweep, gate on and off
+uv run python bench/load.py       # the cost table
 ```
 
-575 unit tests run with no network, no Redis, no Postgres and no model download.
-43 integration tests run against real Redis and Postgres. mypy runs in strict mode
-across `src`, `tests`, `bench` and `evals`.
+Unit tests need no network, no Redis, no Postgres, no model download. mypy runs strict over
+`src`, `tests`, `bench` and `evals`.
 
-The container is verified by running it, not by building it:
+The container gets verified by running it, not by building it: 2.29 GB, non-root, healthy
+in about six seconds, with embedding weights baked in at build time so it needs no network.
 
-```bash
-docker build -t semcache-gateway .
-docker run --rm -p 8000:8000 --network semcache_default \
-  -e SEMCACHE_REDIS__URL=redis://redis:6379/0 \
-  -e SEMCACHE_SECURITY__DEV_API_KEY=local-dev-key semcache-gateway
-```
+## Docs
 
-2.29 GB, non-root, healthy in ~6 seconds, embedding weights baked at build time so it
-needs no network at runtime (`HF_HUB_OFFLINE=1`).
+- [Architecture](docs/ARCHITECTURE.md) covers the request lifecycle and failure behaviour
+- [Benchmarks](docs/BENCHMARKS.md) has the numbers and what's wrong with them
+- [Runbook](docs/RUNBOOK.md) is the rollout sequence, invalidation and alerts
+- [Build guide](docs/BUILD_GUIDE.md) rebuilds the whole thing from an empty directory
+- [Decision records](docs/adr/) explain the choices that weren't obvious
 
-## Documentation
+## What's wrong with it
 
-- [Architecture](docs/ARCHITECTURE.md) — request lifecycle, components, failure posture
-- [Benchmarks](docs/BENCHMARKS.md) — numbers, method, and what is wrong with them
-- [Runbook](docs/RUNBOOK.md) — rollout sequence, invalidation, alerts, incidents
-- [Build guide](docs/BUILD_GUIDE.md) — build this from an empty directory, commit by commit
-- [Decision records](docs/adr/) — why similarity alone cannot gate a hit, why savings is
-  a per-request counterfactual, why Redis 8, why difficulty is learned, why the cache
-  must never become a dependency
+Better you read this here than find it yourself in ten minutes.
 
-## Known limitations
+Semantic recall is 13.9% on a deliberately nasty paraphrase set with MiniLM-L6-v2. The only
+threshold that reaches zero false hits is 0.92, and at that height a lot of genuine
+paraphrases don't clear it. Most of the saving in practice comes from exact repeats and
+routing. A stronger embedding model is the obvious next move, and `calibrate.py` will
+re-measure in about a minute once you swap one in.
 
-Stated here rather than discovered later:
+The counterfactual measures money you didn't spend. It doesn't measure money you didn't
+spend at equal quality. Those are different claims and I report them separately rather than
+blending them into one friendlier number.
 
-- **Semantic recall is 13.9%** on a deliberately adversarial paraphrase set with
-  `all-MiniLM-L6-v2`. 0.92 is the only threshold reaching zero false hits. Most savings
-  come from exact repeats and routing; a stronger embedding model is the highest-value
-  improvement available, and `evals/calibrate.py` exists to re-measure after a swap.
-- **The counterfactual measures avoided spend, not avoided spend at equal quality.**
-  Those are reported separately and never merged into one number.
-- **Rate limiting and the latency guard are in-process**, so with N replicas the
-  effective limit is N×. Hard quota enforcement belongs in a gateway or service mesh.
-- **Pricing is unverified.** `config/pricing.yaml` ships placeholder rates.
-- **No streaming.** A token-streaming endpoint would need a second provider method and
-  a different caching strategy.
+Rate limiting and the latency guard both live in-process, so N replicas means N times the
+limit. Real quota enforcement belongs in a gateway or a service mesh, not here.
+
+No streaming. A token-streaming endpoint would need a second provider method and a
+different caching story entirely.
 
 ## Licence
 
