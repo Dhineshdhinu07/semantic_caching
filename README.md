@@ -23,21 +23,25 @@ This is the layer that decides whether a RAG product is affordable at scale.
 
 ## Measured results
 
-400 requests, concurrency 16, local `all-MiniLM-L6-v2` embeddings, mock provider.
-Full method and caveats in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+400 requests, concurrency 16, local `all-MiniLM-L6-v2` embeddings, mock provider, cold
+start (gateway restarted and Redis flushed before each run). Full method and caveats in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-| Configuration | Cost | Saved | p50 | p95 |
-|---|---|---|---|---|
-| Naive: no cache, baseline model | $0.3998 | — | — | — |
-| Routing only | $0.1415 | 64.6% | 138.6 ms | 296.8 ms |
-| **Routing + cache** | **$0.0352** | **91.2%** | **119.4 ms** | **248.0 ms** |
+| Configuration | Cost | Saved |
+|---|---|---|
+| Naive: no cache, baseline model | $0.3998 | — |
+| Routing only | $0.1415 | 64.6% |
+| **Routing + cache** | **$0.0460** | **88.5%** |
 
-Routing contributes 64.6 points; caching adds a further 26.6. p95 fell 16.4%.
+Routing contributes 64.6 points; caching adds a further 23.9. Cost is deterministic and
+reproducible to the cent — the mock provider and the workload are both seeded.
 
 **Cache safety: 0 false hits in 36 adversarial near-misses (precision 1.000).**
 
-Latency figures are against a mock provider with simulated delay, so the *relative*
-improvement is the meaningful part. Cost is real arithmetic over real token counts.
+Latency is deliberately **not** headlined. Two cold runs of the same workload gave p95
+383 ms and 606 ms; the spread is machine load, and the figure is dominated by the mock
+provider's simulated delay. Cache hits never reach a model, which is the claim that
+survives contact with a real provider.
 
 ## The hard part: similarity is not equivalence
 

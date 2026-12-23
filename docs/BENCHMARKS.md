@@ -15,42 +15,62 @@ uv run python evals/calibrate.py
 ## Cost and latency
 
 400 requests, concurrency 16, a repeated head plus a unique long tail (`repeat_ratio`
-0.75), embeddings from `all-MiniLM-L6-v2`, zero failed requests in both runs.
+0.75), embeddings from `all-MiniLM-L6-v2`, zero failed requests in every run.
 
-| Configuration | Cost | Saved vs naive | p50 | p95 | p99 |
-|---|---|---|---|---|---|
-| Naive: no cache, baseline model every request | $0.3998 | — | — | — | — |
-| Routing only, cache bypassed | $0.1415 | **64.6%** | 138.6 ms | 296.8 ms | 351.1 ms |
-| Routing + cache | $0.0352 | **91.2%** | 119.4 ms | 248.0 ms | 352.1 ms |
+**Cold-start protocol — this matters.** L0 is an in-process LRU *inside the gateway*,
+so flushing Redis does not clear it. A run after a previous run measures a warm
+process and will happily report a 100% hit ratio. Each measurement below restarts the
+gateway **and** flushes Redis:
 
-Decomposition — the two mechanisms are separable, which is the point of running the
-control:
+```bash
+pkill -f "uvicorn semcache.main:app"; docker compose exec -T redis redis-cli FLUSHDB
+uv run uvicorn semcache.main:app &   # wait for /healthz
+uv run python bench/load.py --requests 400 --concurrency 16
+```
+
+### Cost — deterministic and reproducible
+
+The mock provider is deterministic and the workload is seeded, so these figures are
+identical run to run.
+
+| Configuration | Cost | Saved vs naive |
+|---|---|---|
+| Naive: no cache, baseline model every request | $0.3998 | — |
+| Routing only, cache bypassed | $0.1415 | **64.6%** |
+| Routing + cache | $0.0460 | **88.5%** |
 
 - **Cost-aware routing alone** accounts for 64.6 percentage points.
-- **Caching adds a further 26.6 points**, to 91.2% total.
-- **p95 latency fell 16.4%** (296.8 → 248.0 ms); p50 fell 13.9%.
+- **Caching adds a further 23.9 points**, to 88.5% total.
 
-Cache tier distribution in the cached run: 279 L0 local, 1 L1 exact, 120 miss — a 70%
-hit ratio. L0 absorbs nearly everything because the load generator is a single client
-hitting one process; across replicas more of that traffic would land on L1.
+Cache tiers in the cached run: 258 L0 local, 5 L2 semantic, 137 miss — a 65.8% hit
+ratio. L0 absorbs nearly everything because the load generator is one client against
+one process; across replicas more of that traffic would land on L1.
 
-Single-flight coalesced 38 duplicate in-flight requests in the uncached run versus 1 in
-the cached run. That is the mechanism working as designed: with the cache off, far more
-identical queries are in flight simultaneously, and each coalesced request is an
-upstream call that did not happen.
+Single-flight coalesced 32 duplicate in-flight requests in the uncached run versus 0
+in the cached run. With the cache off, far more identical queries are in flight at
+once, and each coalesced request is an upstream call that did not happen.
 
-### Caveats, because these numbers are only worth their method
+> **This figure moved during development, and the reason is worth keeping.** An earlier
+> measurement showed 91.2%. Hardening the verification gate — adding the interrogative
+> and qualifier checks — removed some semantic hits that were previously served, and
+> cost 2.7 percentage points of saving. That is the precision/recall trade made
+> visible: the stricter gate buys zero false hits and is paid for in hit rate.
 
-- **Latency is against the mock provider**, whose delay is simulated. The *relative*
-  improvement is meaningful — the same gateway code path, the same workload, one
-  variable changed — but absolute p50/p95 against Gemini will be dominated by real
-  network and inference time.
-- **Cost is real arithmetic**, not simulated: actual token counts priced through
-  `config/pricing.yaml`. It is only as accurate as that file, whose rates are
-  placeholders until verified against Google's current pricing page.
-- The workload's repeat ratio sets the ceiling on cache savings. At 0.75 it is
-  deliberately favourable; a workload of entirely unique questions would show routing
-  savings only.
+### Latency — noisy, and reported as such
+
+| Configuration | p50 | p95 | p99 |
+|---|---|---|---|
+| Routing only | 166 ms | 377 ms | 496 ms |
+| Routing + cache | 120–171 ms | 383–606 ms | 481–1153 ms |
+
+Two cold runs of the identical workload produced p95 383 ms and 606 ms. The spread is
+machine load — Docker, Postgres and a browser were running — not a property of the
+gateway. Earlier, on a quieter machine, the same workload gave p50 119 ms / p95 248 ms.
+
+**Do not quote a single latency number from this.** Latency here is dominated by the
+mock provider's simulated delay plus whatever else the laptop is doing. The honest
+claims are that cache hits never reach a model, and that cost is reproducible to the
+cent. Real p50/p95 numbers need a real provider and a quiet host.
 
 ## Container
 
