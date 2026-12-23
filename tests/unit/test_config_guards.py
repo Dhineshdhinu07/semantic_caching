@@ -8,7 +8,7 @@ time and expensive later.
 from __future__ import annotations
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from semcache.config import (
     AppSettings,
@@ -30,7 +30,7 @@ class TestProductionGuards:
         with pytest.raises(ValidationError, match="dev_api_key"):
             Settings(
                 app=AppSettings(env=Environment.PROD),
-                security=SecuritySettings(dev_api_key="bootstrap"),
+                security=SecuritySettings(dev_api_key=SecretStr("bootstrap")),
             )
 
     def test_debug_cannot_reach_prod(self) -> None:
