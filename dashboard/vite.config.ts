@@ -22,7 +22,11 @@ export default defineConfig({
     strictPort: false,
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        // 127.0.0.1, never 'localhost'. Node 18+ resolves localhost to ::1 first,
+        // uvicorn binds IPv4, and every proxied call dies with ECONNREFUSED ::1:8000 —
+        // which surfaces as a 500 from the dev server and sends the dashboard into
+        // demo mode, so it looks like the API is broken rather than unreachable.
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

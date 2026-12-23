@@ -1,10 +1,16 @@
 import type { TopSaver } from '../api/types';
 import { formatInt, formatUsd, shortHash } from '../lib/format';
+import { EmptyState } from './Panel';
 
 /** Which cached answers are actually paying for themselves. */
 export function TopSavers({ savers }: { savers: readonly TopSaver[] }) {
   if (savers.length === 0) {
-    return <p className="empty">Nothing has been served from the cache yet.</p>;
+    return (
+      <EmptyState
+        line="Nothing has been served from the cache yet."
+        support="An entry appears the second time a question is asked. Widen the range, or ask the same question twice."
+      />
+    );
   }
 
   const peak = savers.reduce((max, saver) => Math.max(max, saver.saved_usd), 0);
@@ -15,7 +21,10 @@ export function TopSavers({ savers }: { savers: readonly TopSaver[] }) {
         const ratio = peak > 0 ? Math.max(0.04, saver.saved_usd / peak) : 0;
         return (
           <li key={saver.query_hash} className="savers__item">
-            <p className="savers__query">
+            {/* The CSS clamps this to two lines. The full string stays in the
+                DOM, so a screen reader and a text search still get all of it;
+                title is what gets a pointer the rest of it. */}
+            <p className="savers__query" title={saver.query_preview ?? undefined}>
               {saver.query_preview ?? (
                 <span className="savers__hash">{shortHash(saver.query_hash)}</span>
               )}

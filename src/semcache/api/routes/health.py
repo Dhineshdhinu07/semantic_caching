@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Response
 
 from semcache import __version__
-from semcache.api.deps import StateDep
+from semcache.api.deps import AuthDep, StateDep
 from semcache.api.schemas import HealthBody, HealthChecks
 
 router = APIRouter(tags=["health"])
@@ -33,7 +33,15 @@ async def readyz(state: StateDep, response: Response) -> dict[str, object]:
 
 
 @router.get("/api/v1/health", response_model=HealthBody, summary="Detailed health")
-async def health(state: StateDep) -> HealthBody:
+async def health(state: StateDep, auth: AuthDep) -> HealthBody:
+    """Operational detail for the dashboard. Authenticated, unlike the probes.
+
+    ``detail`` carries cache counters, the active similarity threshold and whether
+    shadow mode is on. That is a useful map of the deployment for anyone deciding how
+    to abuse it, so it is not given away to unauthenticated callers. /healthz and
+    /readyz stay open: an orchestrator cannot hold a tenant key.
+    """
+    del auth  # presence is the authorisation; the tenant does not scope health
     checks = await state.health_checks()
     degraded = not all(checks.values())
     return HealthBody(

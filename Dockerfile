@@ -9,11 +9,16 @@ FROM python:3.12-slim-bookworm AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
+# Build the venv at the path it will RUN from. uv writes absolute shebangs into
+# console scripts, so a venv built at /build and copied to /app leaves every entry
+# point pointing at /build/.venv/bin/python and the container dies instantly with
+# "exec ...: no such file or directory".
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=never
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
 
-WORKDIR /build
+WORKDIR /app
 
 # Dependency layer first: it changes far less often than source, so edits to src/
 # do not invalidate a multi-minute dependency install.
@@ -34,7 +39,7 @@ FROM builder AS models
 ARG EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
 ENV HF_HOME=/models \
     HF_HUB_DISABLE_TELEMETRY=1
-RUN /build/.venv/bin/python -c "\
+RUN /app/.venv/bin/python -c "\
 from sentence_transformers import SentenceTransformer; \
 SentenceTransformer('${EMBEDDING_MODEL}').encode(['warmup'])"
 
@@ -61,7 +66,7 @@ RUN groupadd --system --gid 1001 semcache \
 
 WORKDIR /app
 
-COPY --from=builder --chown=semcache:semcache /build/.venv /app/.venv
+COPY --from=builder --chown=semcache:semcache /app/.venv /app/.venv
 COPY --from=models  --chown=semcache:semcache /models /models
 COPY --chown=semcache:semcache src/ /app/src/
 COPY --chown=semcache:semcache config/ /app/config/

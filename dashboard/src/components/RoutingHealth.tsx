@@ -1,12 +1,19 @@
 import type { ModelTier, StatsSummary } from '../api/types';
 import { formatInt, formatRatio } from '../lib/format';
 import { MODEL_TIERS } from '../lib/tiers';
-import { EscalationIcon } from './Icons';
+import { EmptyState } from './Panel';
+import { TierBar } from './TierBar';
 
 const TIER_COPY: Record<ModelTier, string> = {
   small: 'Small',
   medium: 'Medium',
   large: 'Large',
+};
+
+const TIER_HELP: Record<ModelTier, string> = {
+  small: 'the cheapest model the classifier would accept',
+  medium: 'the default model for an ordinary question',
+  large: 'reserved for long or low-confidence work',
 };
 
 /**
@@ -20,28 +27,46 @@ export function RoutingHealth({ summary }: { summary: StatsSummary }) {
   const rejects = summary.cache.verification_rejects;
   const rejectRate = semantic + rejects > 0 ? rejects / (semantic + rejects) : 0;
 
+  if (routed === 0 && rejects === 0) {
+    return (
+      <EmptyState
+        line="The router has not had to choose yet."
+        support="Nothing in this window got past the cache, so the router never picked a tier. Widen the range to look further back."
+      />
+    );
+  }
+
+  const segments = MODEL_TIERS.map((tier) => ({
+    key: tier,
+    swatch: tier,
+    label: TIER_COPY[tier],
+    help: TIER_HELP[tier],
+    value: byTier[tier],
+  }));
+
+  const ariaLabel =
+    'Requests by model tier: ' +
+    MODEL_TIERS.map((tier) => `${TIER_COPY[tier]} ${formatInt(byTier[tier])}`).join(', ');
+
   return (
     <div className="routing">
       <dl className="figures">
         <div className="figures__item">
-          <dt className="figures__label">Escalation rate</dt>
-          <dd className="figures__value">
-            <EscalationIcon className="figures__icon" />
-            {formatRatio(summary.routing.escalation_rate)}
-          </dd>
+          <dt className="figures__label">escalation rate</dt>
+          <dd className="figures__value">{formatRatio(summary.routing.escalation_rate)}</dd>
           <dd className="figures__support">
             of {formatInt(routed)} routed requests moved up a tier
           </dd>
         </div>
         <div className="figures__item">
-          <dt className="figures__label">Verification rejects</dt>
+          <dt className="figures__label">verification rejects</dt>
           <dd className="figures__value">{formatInt(rejects)}</dd>
           <dd className="figures__support">
             {formatRatio(rejectRate)} of semantic candidates failed the check
           </dd>
         </div>
         <div className="figures__item">
-          <dt className="figures__label">Routed to a model</dt>
+          <dt className="figures__label">routed to a model</dt>
           <dd className="figures__value">{formatInt(routed)}</dd>
           <dd className="figures__support">
             {formatRatio(summary.requests.total > 0 ? routed / summary.requests.total : 0)} of all
@@ -50,38 +75,7 @@ export function RoutingHealth({ summary }: { summary: StatsSummary }) {
         </div>
       </dl>
 
-      <div className="meter-block">
-        <p className="meter-block__title" id="routing-tier-label">
-          Requests by model tier
-        </p>
-        <div
-          className="meter"
-          role="img"
-          aria-label={`Requests by model tier: ${MODEL_TIERS.map(
-            (tier) => `${TIER_COPY[tier]} ${formatInt(byTier[tier])}`,
-          ).join(', ')}`}
-        >
-          {MODEL_TIERS.map((tier) => (
-            <span
-              key={tier}
-              className={`meter__segment meter__segment--${tier}`}
-              style={{ flexGrow: byTier[tier] }}
-            />
-          ))}
-        </div>
-        <ul className="meter-key">
-          {MODEL_TIERS.map((tier) => (
-            <li key={tier} className="meter-key__item">
-              <span className={`legend__swatch legend__swatch--${tier}`} aria-hidden="true" />
-              <span className="meter-key__label">{TIER_COPY[tier]}</span>
-              <span className="meter-key__value">{formatInt(byTier[tier])}</span>
-              <span className="meter-key__share">
-                {formatRatio(routed > 0 ? byTier[tier] / routed : 0, 0)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <TierBar segments={segments} ariaLabel={ariaLabel} title="requests by model tier" />
     </div>
   );
 }

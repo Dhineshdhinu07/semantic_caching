@@ -2,7 +2,6 @@ import {
   Area,
   CartesianGrid,
   ComposedChart,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,6 +13,7 @@ import { chartColors } from '../lib/theme';
 import type { ChartTooltipProps } from '../lib/chart';
 import { firstDatum, tickStyle } from '../lib/chart';
 import { ChartFrame, ChartLegend } from './ChartFrame';
+import { EmptyState } from './Panel';
 
 interface CostChartProps {
   points: readonly TimeseriesPoint[];
@@ -22,9 +22,11 @@ interface CostChartProps {
 }
 
 /**
- * The thesis chart. Actual spend and the savings sit in one stack, so the top
- * of the stack is exactly the baseline and the shaded upper band is exactly the
- * money the cache and the router kept.
+ * The signature. Actual spend and the savings sit in one stack, so the top edge
+ * of the stack is exactly the no-cache baseline and the band between the two
+ * lines is exactly the money the cache and the router kept. The measured series
+ * is ink; the counterfactual and the gap it leaves are the screen's one accent,
+ * because that gap is the whole argument for running this service.
  */
 export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
   const colors = chartColors();
@@ -35,11 +37,18 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
   const saved = baseline - actual;
   const savedPct = baseline > 0 ? (saved / baseline) * 100 : 0;
 
+  if (points.length === 0) {
+    return (
+      <EmptyState
+        line={`No cost recorded in the ${rangeLabel}.`}
+        support="Nothing reached the gateway in this window, so there is no spend to set against a baseline. Widen the range to look further back."
+      />
+    );
+  }
+
   const caption =
-    points.length === 0
-      ? `No cost recorded in the ${rangeLabel}.`
-      : `Spend over the ${rangeLabel}: ${formatUsd(actual)} actual against a ${formatUsd(baseline)} ` +
-        `no-cache baseline. The shaded band is ${formatUsd(saved)} kept, ${savedPct.toFixed(1)} percent.`;
+    `Spend over the ${rangeLabel}: ${formatUsd(actual)} actual against a ${formatUsd(baseline)} ` +
+    `no-cache baseline. The shaded band is ${formatUsd(saved)} kept, ${savedPct.toFixed(1)} percent.`;
 
   return (
     <ChartFrame
@@ -47,11 +56,11 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
       legend={
         <ChartLegend
           items={[
-            { key: 'actual', label: 'Actual spend', swatch: 'actual', value: formatUsd(actual) },
-            { key: 'saved', label: 'Saved', swatch: 'saved', value: formatUsd(saved) },
+            { key: 'actual', label: 'actual spend', swatch: 'actual', value: formatUsd(actual) },
+            { key: 'saved', label: 'saved', swatch: 'saved', value: formatUsd(saved) },
             {
               key: 'baseline',
-              label: 'Baseline, no cache',
+              label: 'baseline, no cache',
               swatch: 'baseline',
               value: formatUsd(baseline),
             },
@@ -59,19 +68,12 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
         />
       }
     >
-      <ResponsiveContainer width="100%" height={288}>
-        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="fill-actual" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={colors.actual} stopOpacity={0.62} />
-              <stop offset="100%" stopColor={colors.actual} stopOpacity={0.16} />
-            </linearGradient>
-            <linearGradient id="fill-saved" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={colors.saved} stopOpacity={0.4} />
-              <stop offset="100%" stopColor={colors.saved} stopOpacity={0.08} />
-            </linearGradient>
-          </defs>
-
+      <ResponsiveContainer width="100%" height={300} className="blueprint">
+        <ComposedChart
+          data={data}
+          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          accessibilityLayer={false}
+        >
           <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="bucket"
@@ -79,7 +81,7 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
             tick={tickStyle(colors.axis)}
             stroke={colors.grid}
             minTickGap={28}
-            tickMargin={8}
+            tickMargin={10}
           />
           <YAxis
             tickFormatter={(value: number) => formatUsdCompact(value)}
@@ -87,18 +89,15 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
             stroke={colors.grid}
             width={62}
           />
-          <Tooltip
-            content={<CostTooltip />}
-            cursor={{ stroke: colors.cursor, strokeWidth: 1 }}
-          />
+          <Tooltip content={<CostTooltip />} cursor={{ stroke: colors.cursor, strokeWidth: 1 }} />
 
           <Area
             type="monotone"
             dataKey="cost_usd"
             stackId="spend"
             stroke={colors.actual}
-            strokeWidth={1.75}
-            fill="url(#fill-actual)"
+            strokeWidth={2}
+            fill={colors.actualFill}
             isAnimationActive={false}
             name="Actual spend"
           />
@@ -106,21 +105,11 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
             type="monotone"
             dataKey="saved_usd"
             stackId="spend"
-            stroke={colors.saved}
-            strokeWidth={1}
-            fill="url(#fill-saved)"
+            stroke={colors.baseline}
+            strokeWidth={2}
+            fill={colors.savedFill}
             isAnimationActive={false}
             name="Saved"
-          />
-          <Line
-            type="monotone"
-            dataKey="baseline_usd"
-            stroke={colors.baseline}
-            strokeWidth={1.25}
-            strokeDasharray="4 4"
-            dot={false}
-            isAnimationActive={false}
-            name="Baseline"
           />
         </ComposedChart>
       </ResponsiveContainer>

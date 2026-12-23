@@ -349,9 +349,15 @@ class PostgresStatsRepository:
             tier.value: func.count().filter(_R.cache_tier == tier.value).label(f"tier_{tier.value}")
             for tier in CacheTier
         }
+        # Routing aggregates count only requests that actually reached the router.
+        # A cache hit carries the model that originally produced the answer, so
+        # counting it here would report provider traffic that never happened — and
+        # would deflate the escalation rate, which is measured against routed
+        # requests and is what the router's own ceiling is enforced on.
+        routed = _R.cache_tier == CacheTier.MISS.value
         model_tier_counts = {
             tier.value: func.count()
-            .filter(_R.model_tier == tier.value)
+            .filter(routed, _R.model_tier == tier.value)
             .label(f"mtier_{tier.value}")
             for tier in ModelTier
         }
@@ -370,6 +376,7 @@ class PostgresStatsRepository:
             func.coalesce(func.percentile_cont(_P99).within_group(_R.latency_ms), 0.0).label("p99"),
             func.coalesce(func.avg(_R.latency_ms), 0.0).label("avg_ms"),
             func.count().filter(_R.escalated.is_(True)).label("escalations"),
+            func.count().filter(routed).label("routed"),
             *model_tier_counts.values(),
             func.coalesce(func.sum(_R.input_tokens), 0).label("input_tokens"),
             func.coalesce(func.sum(_R.output_tokens), 0).label("output_tokens"),
@@ -414,7 +421,8 @@ class PostgresStatsRepository:
                 "avg": _as_float(row["avg_ms"]),
             },
             "routing": {
-                "escalation_rate": _ratio(_as_float(row["escalations"]), total),
+                # Denominator is routed requests, not all requests.
+                "escalation_rate": _ratio(_as_float(row["escalations"]), _as_float(row["routed"])),
                 "by_tier": {tier.value: _as_int(row[f"mtier_{tier.value}"]) for tier in ModelTier},
             },
             "tokens": {
@@ -499,6 +507,10 @@ class PostgresStatsRepository:
 
         windowed = (
             _window(stmt, tenant_id, since=since, until=until)
+            # Cache hits carry the model that first answered them. Counting those
+            # here would claim provider calls that never happened; the panel is
+            # explicitly about the calls that reached a provider.
+            .where(_R.cache_tier == CacheTier.MISS.value)
             .group_by(_R.model, _R.model_tier)
             .order_by(func.count().desc())
         )

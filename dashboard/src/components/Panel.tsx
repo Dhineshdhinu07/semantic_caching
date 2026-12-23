@@ -50,7 +50,9 @@ export function Panel<T>({
       </header>
 
       <div className="panel__body">
-        {resource.status === 'loading' ? <Skeleton kind={skeleton} label={`Loading ${title}`} /> : null}
+        {resource.status === 'loading' ? (
+          <Skeleton kind={skeleton} label={`Loading ${title}`} />
+        ) : null}
         {resource.status === 'error' ? (
           <PanelError message={resource.message} onRetry={onRetry} />
         ) : null}
@@ -65,18 +67,32 @@ interface PanelErrorProps {
   onRetry?: () => void;
 }
 
-function PanelError({ message, onRetry }: PanelErrorProps) {
+export function PanelError({ message, onRetry }: PanelErrorProps) {
   return (
-    <div className="panel-error" role="status">
-      <p className="panel-error__message">
-        <span className="panel-error__dot" aria-hidden="true" />
-        {message}
-      </p>
+    <div className="state state--error" role="status">
+      <p className="state__line">{message}</p>
       {onRetry ? (
         <button type="button" className="button button--quiet" onClick={onRetry}>
           Try again
         </button>
       ) : null}
+    </div>
+  );
+}
+
+interface EmptyStateProps {
+  /** What is empty, in the screen's own nouns. */
+  line: string;
+  /** Why the region is empty, and what fills it. */
+  support: string;
+}
+
+/** One recipe for every region whose endpoint answered with nothing. */
+export function EmptyState({ line, support }: EmptyStateProps) {
+  return (
+    <div className="state state--empty">
+      <p className="state__line">{line}</p>
+      <p className="state__support">{support}</p>
     </div>
   );
 }

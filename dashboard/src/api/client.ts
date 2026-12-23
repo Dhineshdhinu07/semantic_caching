@@ -7,6 +7,7 @@ import type {
   TopSaver,
 } from './types';
 import type { ResolvedRange } from '../lib/timeRange';
+import { getApiKey } from '../lib/apiKey';
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '/api/v1';
 const REQUEST_TIMEOUT_MS = 8000;
@@ -37,12 +38,23 @@ export class ApiError extends Error {
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.kind === 'timeout') return 'Request timed out.';
+    if (error.status === 401) return 'Not authorised. Add an API key to continue.';
+    if (error.status === 429) return 'Rate limited by the gateway. Try again shortly.';
     if (error.kind === 'network') return 'Gateway unreachable.';
     if (error.kind === 'parse') return 'Malformed response from the gateway.';
     return `Gateway returned ${error.status ?? 'an error'}.`;
   }
   if (error instanceof Error) return error.message;
   return 'Unknown error.';
+}
+
+function authHeaders(): HeadersInit {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const key = getApiKey();
+  // Only send the header when there is something to send: an empty X-API-Key is a
+  // malformed request rather than an anonymous one.
+  if (key) headers['X-API-Key'] = key;
+  return headers;
 }
 
 async function getJson<T>(path: string, params: Record<string, string>, signal?: AbortSignal): Promise<T> {
@@ -58,7 +70,7 @@ async function getJson<T>(path: string, params: Record<string, string>, signal?:
   try {
     response = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: 'application/json' },
+      headers: authHeaders(),
       credentials: 'same-origin',
     });
   } catch (error) {

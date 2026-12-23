@@ -1,0 +1,170 @@
+/*
+ * The base rules the Floor already decided. Written by Hallmark's scaffold and
+ * trimmed to what an app screen uses: no photo slots, no section rhythm.
+ * Nothing here holds a design value; every one is a var() into tokens.css.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  /* clip, not hidden: hidden on <html> would turn the page into a scroll
+     container and break position: sticky on the topbar. */
+  overflow-x: clip;
+}
+
+html {
+  background: var(--color-paper);
+  scrollbar-color: var(--color-rule-2) var(--color-paper);
+  /* The topbar is sticky, so anything scrolled to the top lands under it unless
+     the scroller is padded by the bar's own height. A fixed step cannot do that:
+     the bar is 108px wide open and 381px at 320px, where a --space-3xl pad left
+     a focused control entirely behind it. Topbar.tsx measures and publishes it. */
+  scroll-padding-top: calc(var(--topbar-height) + var(--space-xs));
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  caret-color: var(--color-accent);
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  max-width: 20ch;
+  font-size: var(--text-lg);
+}
+
+h2 {
+  max-width: 30ch;
+  font-size: var(--text-md);
+}
+
+h3 {
+  max-width: 40ch;
+  font-size: var(--text-md);
+}
+
+p,
+dl,
+dd,
+dt,
+figure,
+ol,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+svg {
+  display: block;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 60rem) {
+  :root {
+    --gutter: var(--space-lg);
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --gutter: var(--space-md);
+    --gap-columns: var(--space-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.keep-motion),
+  *:not(.keep-motion)::before,
+  *:not(.keep-motion)::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

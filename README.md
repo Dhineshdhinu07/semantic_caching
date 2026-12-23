@@ -23,21 +23,25 @@ This is the layer that decides whether a RAG product is affordable at scale.
 
 ## Measured results
 
-400 requests, concurrency 16, local `all-MiniLM-L6-v2` embeddings, mock provider.
-Full method and caveats in [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+400 requests, concurrency 16, local `all-MiniLM-L6-v2` embeddings, mock provider, cold
+start (gateway restarted and Redis flushed before each run). Full method and caveats in
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-| Configuration | Cost | Saved | p50 | p95 |
-|---|---|---|---|---|
-| Naive: no cache, baseline model | $0.3998 | — | — | — |
-| Routing only | $0.1415 | 64.6% | 138.6 ms | 296.8 ms |
-| **Routing + cache** | **$0.0352** | **91.2%** | **119.4 ms** | **248.0 ms** |
+| Configuration | Cost | Saved |
+|---|---|---|
+| Naive: no cache, baseline model | $0.3998 | — |
+| Routing only | $0.1415 | 64.6% |
+| **Routing + cache** | **$0.0460** | **88.5%** |
 
-Routing contributes 64.6 points; caching adds a further 26.6. p95 fell 16.4%.
+Routing contributes 64.6 points; caching adds a further 23.9. Cost is deterministic and
+reproducible to the cent — the mock provider and the workload are both seeded.
 
 **Cache safety: 0 false hits in 36 adversarial near-misses (precision 1.000).**
 
-Latency figures are against a mock provider with simulated delay, so the *relative*
-improvement is the meaningful part. Cost is real arithmetic over real token counts.
+Latency is deliberately **not** headlined. Two cold runs of the same workload gave p95
+383 ms and 606 ms; the spread is machine load, and the figure is dominated by the mock
+provider's simulated delay. Cache hits never reach a model, which is the claim that
+survives contact with a real provider.
 
 ## The hard part: similarity is not equivalence
 
@@ -109,6 +113,11 @@ it go to `semantic`. Ask the `$50` version and watch it correctly stay a `miss`.
 
 Dashboard at `/dashboard`, Prometheus metrics at `/metrics`, OpenAPI at `/docs`.
 
+The dashboard asks for a tenant API key the first time it loads (`local-dev-key` in
+development). It is held in `sessionStorage` for that tab only and sent as `X-API-Key`.
+For local work, `dashboard/.env.local` with `VITE_API_KEY=local-dev-key` skips the
+prompt — never put a production key there, it is baked into the bundle at build time.
+
 To use real models, set `SEMCACHE_PROVIDER__BACKEND=gemini` and
 `SEMCACHE_PROVIDER__API_KEY=...`. **Verify the rates in `config/pricing.yaml` first** —
 they are placeholders, and a stale tariff silently corrupts every cost figure.
@@ -152,8 +161,21 @@ uv run python evals/calibrate.py  # threshold sweep with and without the gate
 uv run python bench/load.py       # latency and cost table
 ```
 
-560 unit tests run with no network, no Redis, no Postgres and no model download.
-mypy runs in strict mode across `src`, `tests`, `bench` and `evals`.
+575 unit tests run with no network, no Redis, no Postgres and no model download.
+43 integration tests run against real Redis and Postgres. mypy runs in strict mode
+across `src`, `tests`, `bench` and `evals`.
+
+The container is verified by running it, not by building it:
+
+```bash
+docker build -t semcache-gateway .
+docker run --rm -p 8000:8000 --network semcache_default \
+  -e SEMCACHE_REDIS__URL=redis://redis:6379/0 \
+  -e SEMCACHE_SECURITY__DEV_API_KEY=local-dev-key semcache-gateway
+```
+
+2.29 GB, non-root, healthy in ~6 seconds, embedding weights baked at build time so it
+needs no network at runtime (`HF_HUB_OFFLINE=1`).
 
 ## Documentation
 
