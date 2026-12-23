@@ -94,3 +94,39 @@ class TestPricingGuards:
 
         with pytest.raises(ConfigError, match="not found"):
             ModelRegistry.from_yaml(Path("/nonexistent/pricing.yaml"))
+
+
+class TestEmptyBucketReporting:
+    """An idle time bucket must report null, not zero.
+
+    A SQL aggregate over no rows is 0, and a chart cannot tell that from a genuine
+    zero — it draws a crash to the floor and a quiet gateway looks like a broken one.
+    """
+
+    def test_idle_bucket_nulls_its_rate_metrics(self) -> None:
+        from semcache.api.routes.stats import _blank_empty_bucket
+
+        row = {
+            "bucket": "2026-12-23T00:00:00Z",
+            "requests": 0,
+            "hit_ratio": 0.0,
+            "cost_usd": 0.0,
+            "baseline_usd": 0.0,
+            "saved_usd": 0.0,
+            "p95_ms": 0.0,
+            "avg_ms": 0.0,
+        }
+        out = _blank_empty_bucket(row)
+        assert out["hit_ratio"] is None
+        assert out["p95_ms"] is None
+        assert out["avg_ms"] is None
+        # Money is still a real zero: nothing was spent, and that is a fact.
+        assert out["cost_usd"] == 0.0
+        assert out["saved_usd"] == 0.0
+
+    def test_busy_bucket_is_untouched(self) -> None:
+        from semcache.api.routes.stats import _blank_empty_bucket
+
+        row = {"requests": 12, "hit_ratio": 0.0, "p95_ms": 240.0, "avg_ms": 110.0}
+        # A genuine 0.0 hit ratio over 12 requests must survive.
+        assert _blank_empty_bucket(row) == row
