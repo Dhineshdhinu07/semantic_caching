@@ -29,6 +29,10 @@
   /* The one figure the screen is built around sits above the scale. */
   --text-figure: 3rem;
 
+  /* One cap for running prose. 55ch of this face renders about 73 characters,
+     because a `ch` is the tabular zero and runs wider than the average letter. */
+  --measure: 55ch;
+
   --text-display-s: 1.44rem;
   --text-display: 1.728rem;
   --text-section: 1.2rem;
@@ -61,6 +65,12 @@
   --color-muted: oklch(69% 0.026 295);
   --color-rule: oklch(27% 0.034 290);
   --color-rule-2: oklch(36% 0.04 292);
+  /* The edge of something you operate, as opposed to a rule that only separates.
+     WCAG 1.4.11 wants 3:1 for the boundary that identifies a control, and the
+     hairline rules above do not reach it: --color-rule-2 measures 1.76:1 on
+     --color-paper-2. This measures 3.32:1 on --color-paper and 3.19:1 on
+     --color-paper-2, so a button, a switch and a field all read as operable. */
+  --color-control-edge: oklch(50% 0.04 292);
   --rule-blueprint: oklch(96% 0.01 300 / 0.05);
 
   /* ---- Intent ----
@@ -126,6 +136,11 @@
   /* ---- Canvas ---- */
   --container: 1440px;
   --gutter: 40px;
+  /* Measured by Topbar.tsx on every resize, because the bar is sticky and wraps
+     from 108px wide to 381px at 320px. scroll-padding-top reads it so a focused
+     control never lands behind the bar (WCAG 2.4.11). 0 until the bar mounts,
+     at which point nothing is focusable below it yet. */
+  --topbar-height: 0px;
   --gap-columns: var(--space-md);
   --z-base: 1;
   --z-raised: 10;
@@ -153,6 +168,8 @@
   --color-muted: oklch(48% 0.024 292);
   --color-rule: oklch(86% 0.012 290);
   --color-rule-2: oklch(72% 0.018 291);
+  /* 3.36:1 on --color-paper, 3.13:1 on --color-paper-2, as in the dark block. */
+  --color-control-edge: oklch(62% 0.03 291);
   --rule-blueprint: oklch(18% 0.02 290 / 0.06);
 
   --color-accent: oklch(46% 0.24 268);

@@ -15,7 +15,14 @@ export function RecentFeed({ rows }: { rows: readonly RecentRequest[] }) {
   }
 
   return (
-    <div className="table-scroll table-scroll--feed">
+    // Focusable: eight columns scroll sideways on anything narrow and no cell
+    // holds a control, so the keyboard needs the region itself (WCAG 2.1.1).
+    <div
+      className="table-scroll table-scroll--feed"
+      tabIndex={0}
+      role="region"
+      aria-label="Latest requests, scrollable"
+    >
       <table className="data-table data-table--pinned">
         <caption className="visually-hidden">
           The {rows.length} most recent requests, newest first.

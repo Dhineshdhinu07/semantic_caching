@@ -41,6 +41,7 @@ function ModelMixChart({ models }: { models: readonly ModelStat[] }) {
             data={data}
             layout="vertical"
             margin={{ top: 0, right: 12, left: 0, bottom: 0 }}
+            accessibilityLayer={false}
           >
             <XAxis
               type="number"
@@ -78,7 +79,15 @@ function ModelMixChart({ models }: { models: readonly ModelStat[] }) {
         </ResponsiveContainer>
       </ChartFrame>
 
-      <div className="table-scroll">
+      {/* Focusable: the table scrolls sideways below about 700px and holds no
+          control of its own, so without this the right-hand columns are
+          reachable by pointer only (WCAG 2.1.1). */}
+      <div
+        className="table-scroll"
+        tabIndex={0}
+        role="region"
+        aria-label="Cost and latency per model, scrollable"
+      >
         <table className="data-table data-table--compact">
           <caption className="visually-hidden">Cost and latency per model</caption>
           <thead>

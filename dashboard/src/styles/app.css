@@ -138,7 +138,9 @@
   min-height: 2.125rem;
   padding: var(--space-2xs) var(--space-sm);
   background: var(--color-paper-2);
-  border: var(--rule-hair) solid var(--color-rule-2);
+  /* Not --color-rule-2: that edge measures 1.76:1 here, under the 3:1 WCAG
+     1.4.11 asks of the boundary that says a thing can be operated. */
+  border: var(--rule-hair) solid var(--color-control-edge);
   border-radius: var(--radius-pill);
   color: var(--color-ink);
   font-size: var(--text-sm);
@@ -148,16 +150,20 @@
 }
 
 @media (hover: hover) {
-  .button:hover:not(:disabled) {
+  .button:hover:not(:disabled):not([aria-disabled="true"]) {
     background: var(--color-paper-3);
   }
 }
 
-.button:active:not(:disabled) {
+.button:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--color-rule);
 }
 
-.button:disabled {
+/* aria-disabled, not the native attribute, wherever a button turns itself off
+   while it works: a natively disabled button that holds focus drops it to
+   <body>, and this one disables itself on every poll. */
+.button:disabled,
+.button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -193,7 +199,7 @@
   gap: var(--space-3xs);
   padding: var(--space-3xs);
   background: var(--color-paper-2);
-  border: var(--rule-hair) solid var(--color-rule);
+  border: var(--rule-hair) solid var(--color-control-edge);
   border-radius: var(--radius-pill);
 }
 
@@ -253,7 +259,7 @@
   height: 1.25rem;
   margin: 0;
   background: var(--color-paper-2);
-  border: var(--rule-hair) solid var(--color-rule-2);
+  border: var(--rule-hair) solid var(--color-control-edge);
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out),
@@ -358,7 +364,7 @@
 }
 
 .demo-banner__text {
-  max-width: 68ch;
+  max-width: var(--measure);
 }
 
 .demo-banner__lead {
@@ -540,6 +546,13 @@
   border-bottom-style: dashed;
 }
 
+/* The chip is what says this panel ignores the range, so it sits on the panel's
+   own right edge rather than wherever the heading happens to end. */
+.panel--unwindowed .panel__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .panel__head {
   display: flex;
   flex-wrap: wrap;
@@ -563,7 +576,7 @@
 
 .panel__hint {
   margin-top: var(--space-3xs);
-  max-width: 68ch;
+  max-width: var(--measure);
   color: var(--color-muted);
   font-size: var(--text-sm);
   line-height: 1.45;
@@ -600,7 +613,7 @@
 }
 
 .state__support {
-  max-width: 62ch;
+  max-width: var(--measure);
   color: var(--color-muted);
   font-size: var(--text-sm);
   line-height: 1.45;
@@ -624,7 +637,7 @@
 }
 
 .chart__caption {
-  max-width: 78ch;
+  max-width: var(--measure);
   color: var(--color-muted);
   font-size: var(--text-sm);
   line-height: 1.45;
@@ -820,6 +833,11 @@
   color: var(--color-ink);
 }
 
+/* Figures line up on their right edge, the way they do in every table here. */
+.split__count {
+  text-align: right;
+}
+
 .split__help {
   color: var(--color-muted);
   font-size: var(--text-xs);
@@ -902,10 +920,18 @@
 
 /* ---------- Tables ---------- */
 
+/* tabindex="0" in the markup, because at 320px both tables scroll past their
+   box and nothing inside them takes focus: without it the right-hand columns
+   are pointer-only. The ring is drawn inside so the panel does not clip it. */
 .table-scroll {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   margin-inline: calc(var(--space-md) * -1);
   padding-inline: var(--space-md);
+}
+
+.table-scroll:focus-visible {
+  outline-offset: calc(var(--rule-hair) * -2);
 }
 
 .data-table {
@@ -1064,11 +1090,20 @@
   color: var(--color-error);
 }
 
+/* The bar chart and the table read the same numbers two ways; they are two
+   objects, so they take the gap one panel puts between its parts. */
+.model-mix {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
 /* ---------- Top savers ---------- */
 
 .savers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: var(--space-md) var(--space-lg);
 }
 
@@ -1150,7 +1185,7 @@
   position: absolute;
   inset: 0;
   background-image: linear-gradient(90deg, transparent, var(--skeleton-sheen), transparent);
-  animation: sheen 1100ms var(--ease-out) infinite;
+  animation: sheen 1100ms linear infinite;
 }
 
 @keyframes sheen {
@@ -1209,7 +1244,7 @@
 /* ---------- Footnote ---------- */
 
 .footnote {
-  max-width: 74ch;
+  max-width: var(--measure);
   padding-top: var(--space-sm);
   border-top: var(--rule-hair) solid var(--color-rule);
   color: var(--color-muted);
@@ -1287,6 +1322,14 @@
     z-index: var(--z-raised);
   }
 
+  /* Once these wrap onto lines of their own the rule separates nothing and the
+     indent puts them off the bar's own left edge. Space carries it instead. */
+  .topbar__span,
+  .topbar__updated {
+    padding-left: 0;
+    border-left: 0;
+  }
+
   .topbar__updated {
     margin-left: 0;
   }
@@ -1323,7 +1366,7 @@
 }
 
 .keybar__hint {
-  max-width: 62ch;
+  max-width: var(--measure);
   margin: 0;
   font-size: var(--text-sm);
   color: var(--color-muted);
@@ -1349,12 +1392,9 @@
   font-size: var(--text-sm);
   color: var(--color-ink);
   background: var(--color-paper);
-  border: var(--rule-hair) solid var(--color-rule-2);
+  /* A field is the one boundary WCAG 1.4.11 is least willing to excuse. */
+  border: var(--rule-hair) solid var(--color-control-edge);
   border-radius: var(--radius-inner);
-}
-
-.keybar__input::placeholder {
-  color: var(--color-ink-2);
 }
 
 .keybar__input:focus-visible {
@@ -1362,8 +1402,22 @@
   outline-offset: 1px;
 }
 
+.keybar__error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-error);
+}
+
 @media (max-width: 60rem) {
   .keybar__input {
     min-width: 100%;
+  }
+}
+
+/* iOS Safari zooms the page whenever a focused field sets type below 16px. */
+@media (max-width: 40rem) {
+  .keybar__input {
+    font-size: var(--text-md);
   }
 }

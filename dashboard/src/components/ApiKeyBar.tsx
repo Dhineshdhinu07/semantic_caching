@@ -19,14 +19,21 @@ export function ApiKeyBar({ unauthorised, onSaved }: ApiKeyBarProps) {
   const fieldId = useId();
   const [value, setValue] = useState('');
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!unauthorised && hasApiKey()) return null;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!value.trim()) return;
+    if (!value.trim()) {
+      // Validate on submit rather than disabling the button: a dimmed control
+      // that never says what it wants leaves the keyboard with nothing to read.
+      setError('Enter the key before saving.');
+      return;
+    }
     setApiKey(value);
     setValue('');
+    setError(null);
     setSaved(true);
     onSaved();
   }
@@ -34,6 +41,7 @@ export function ApiKeyBar({ unauthorised, onSaved }: ApiKeyBarProps) {
   function forget() {
     clearApiKey();
     setSaved(false);
+    setError(null);
     onSaved();
   }
 
@@ -41,15 +49,20 @@ export function ApiKeyBar({ unauthorised, onSaved }: ApiKeyBarProps) {
     <section className="keybar" aria-labelledby={`${fieldId}-heading`}>
       <div className="keybar__text">
         <h2 className="keybar__heading" id={`${fieldId}-heading`}>
-          API key required
+          {unauthorised ? 'API key required' : 'No API key set'}
         </h2>
+        {/* Two states, because this bar also shows before anything has been
+            asked of the gateway, and saying it refused a request it never saw
+            is a lie the operator will act on. */}
         <p className="keybar__hint">
-          The gateway refused this request. Supply a tenant key to load live figures. It
-          is kept for this browser tab only and sent as the X-API-Key header.
+          {unauthorised
+            ? 'The gateway refused this request. Supply a tenant key to load live figures.'
+            : 'The gateway may ask for a tenant key before it returns figures.'}{' '}
+          A key is kept for this browser tab only and sent as the X-API-Key header.
         </p>
       </div>
 
-      <form className="keybar__form" onSubmit={submit}>
+      <form className="keybar__form" onSubmit={submit} noValidate>
         <label className="keybar__label" htmlFor={fieldId}>
           API key
         </label>
@@ -60,10 +73,17 @@ export function ApiKeyBar({ unauthorised, onSaved }: ApiKeyBarProps) {
           value={value}
           autoComplete="off"
           spellCheck={false}
-          placeholder="paste your key"
-          onChange={(event) => setValue(event.target.value)}
+          aria-invalid={error !== null}
+          aria-describedby={error ? `${fieldId}-error` : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            if (error) setError(null);
+          }}
         />
-        <button className="button button--primary" type="submit" disabled={!value.trim()}>
+        {/* No button--primary: this screen spends its one brass fill on the
+            selected window, so the submit leads by position and by being the
+            form's default action. */}
+        <button className="button" type="submit">
           Save
         </button>
         {(saved || hasApiKey()) && (
@@ -71,6 +91,11 @@ export function ApiKeyBar({ unauthorised, onSaved }: ApiKeyBarProps) {
             Forget
           </button>
         )}
+        {error ? (
+          <p className="keybar__error" id={`${fieldId}-error`} role="alert">
+            {error}
+          </p>
+        ) : null}
       </form>
     </section>
   );

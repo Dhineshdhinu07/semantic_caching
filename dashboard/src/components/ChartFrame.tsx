@@ -32,6 +32,14 @@ interface ChartFrameProps {
   children: ReactNode;
 }
 
+/**
+ * One role="img" over the whole canvas, labelled with the caption, because a
+ * line of SVG paths has nothing useful to offer a screen reader one node at a
+ * time. Every chart inside passes `accessibilityLayer={false}` for the same
+ * reason: recharts would otherwise put tabindex="0" and role="application" on
+ * the surface with no accessible name, adding a tab stop that announces nothing
+ * and that this role="img" has already made presentational.
+ */
 export function ChartFrame({ caption, legend, children }: ChartFrameProps) {
   return (
     <figure className="chart">

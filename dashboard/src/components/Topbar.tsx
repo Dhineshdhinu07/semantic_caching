@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react';
+
 import type { Health, Resource } from '../api/types';
 import type { RangeKey, ResolvedRange } from '../lib/timeRange';
 import { RANGE_KEYS, rangeShortLabel, rangeSpec } from '../lib/timeRange';
@@ -32,8 +34,33 @@ export function Topbar({
   updatedAt,
   health,
 }: TopbarProps) {
+  const barRef = useRef<HTMLElement>(null);
+
+  // The bar is sticky and it wraps: 108px open, 381px at 320px. Publishing the
+  // measured height is what lets html's scroll-padding-top keep a focused
+  // control out from behind it at every width (WCAG 2.4.11).
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+
+    const publish = () => {
+      document.documentElement.style.setProperty(
+        '--topbar-height',
+        `${Math.ceil(bar.getBoundingClientRect().height)}px`,
+      );
+    };
+
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--topbar-height');
+    };
+  }, []);
+
   return (
-    <header className="topbar">
+    <header className="topbar" ref={barRef}>
       <div className="topbar__inner">
         <div className="topbar__identity">
           <h1 className="topbar__title">semcache-gateway</h1>
@@ -68,7 +95,17 @@ export function Topbar({
             <span className="switch__label">auto-refresh</span>
           </label>
 
-          <button type="button" className="button" onClick={onRefresh} disabled={refreshing}>
+          {/* aria-disabled, not disabled: auto-refresh turns this off every ten
+              seconds, and a natively disabled button that has focus hands it
+              back to <body>. The handler ignores the click instead. */}
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              if (!refreshing) onRefresh();
+            }}
+            aria-disabled={refreshing}
+          >
             <RefreshIcon
               className={refreshing ? 'button__icon button__icon--spinning' : 'button__icon'}
             />
@@ -82,9 +119,11 @@ export function Topbar({
         <span className="topbar__span">
           {formatTimestamp(range.since)} to {formatTimestamp(range.until)}
         </span>
-        <span className="topbar__updated" role="status">
-          updated {formatRelative(updatedAt)}
-        </span>
+        {/* Not a live region. A ticker rewrites this every five seconds, so
+            role="status" made a screen reader read "updated 10s ago", "updated
+            15s ago" over whatever the listener was on, without end. It is
+            ambient metadata, readable on demand like the rest of the line. */}
+        <span className="topbar__updated">updated {formatRelative(updatedAt)}</span>
       </p>
     </header>
   );

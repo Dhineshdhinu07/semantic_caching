@@ -69,7 +69,11 @@ export function CostChart({ points, bucket, rangeLabel }: CostChartProps) {
       }
     >
       <ResponsiveContainer width="100%" height={300} className="blueprint">
-        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <ComposedChart
+          data={data}
+          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          accessibilityLayer={false}
+        >
           <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="bucket"

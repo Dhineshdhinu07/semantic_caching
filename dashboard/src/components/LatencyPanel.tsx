@@ -63,7 +63,11 @@ export function LatencyChart({ points, bucket, rangeLabel }: LatencyChartProps) 
       }
     >
       <ResponsiveContainer width="100%" height={208}>
-        <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <LineChart
+          data={data}
+          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          accessibilityLayer={false}
+        >
           <CartesianGrid stroke={colors.grid} vertical={false} />
           <XAxis
             dataKey="bucket"

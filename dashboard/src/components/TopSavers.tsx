@@ -21,7 +21,10 @@ export function TopSavers({ savers }: { savers: readonly TopSaver[] }) {
         const ratio = peak > 0 ? Math.max(0.04, saver.saved_usd / peak) : 0;
         return (
           <li key={saver.query_hash} className="savers__item">
-            <p className="savers__query">
+            {/* The CSS clamps this to two lines. The full string stays in the
+                DOM, so a screen reader and a text search still get all of it;
+                title is what gets a pointer the rest of it. */}
+            <p className="savers__query" title={saver.query_preview ?? undefined}>
               {saver.query_preview ?? (
                 <span className="savers__hash">{shortHash(saver.query_hash)}</span>
               )}
