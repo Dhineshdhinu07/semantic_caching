@@ -109,6 +109,11 @@ it go to `semantic`. Ask the `$50` version and watch it correctly stay a `miss`.
 
 Dashboard at `/dashboard`, Prometheus metrics at `/metrics`, OpenAPI at `/docs`.
 
+The dashboard asks for a tenant API key the first time it loads (`local-dev-key` in
+development). It is held in `sessionStorage` for that tab only and sent as `X-API-Key`.
+For local work, `dashboard/.env.local` with `VITE_API_KEY=local-dev-key` skips the
+prompt — never put a production key there, it is baked into the bundle at build time.
+
 To use real models, set `SEMCACHE_PROVIDER__BACKEND=gemini` and
 `SEMCACHE_PROVIDER__API_KEY=...`. **Verify the rates in `config/pricing.yaml` first** —
 they are placeholders, and a stale tariff silently corrupts every cost figure.
